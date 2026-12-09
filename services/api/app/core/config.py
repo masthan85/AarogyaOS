@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     # returns invented reports; "medical_data_toolkit" calls Google Health's toolkit at the URL.
     document_extractor: Literal["", "development", "medical_data_toolkit"] = ""
     document_extractor_url: str = ""
+    # Google Health's MedASR on your own server, for evaluating dictation (app/speech/medasr.py).
+    medasr_url: str = ""
     speech_provider: str = ""
     # Sarvam AI streaming speech-to-text (see app/speech/sarvam.py). Registered only with a key.
     sarvam_api_key: SecretStr = SecretStr("")
@@ -128,6 +130,12 @@ class Settings(BaseSettings):
             )
             if problem:
                 raise ValueError(f"AAROGYA_DOCUMENT_EXTRACTOR_URL {problem}")
+        if self.medasr_url:
+            from app.ai.self_hosted import address_problem as medasr_problem
+
+            problem = medasr_problem(self.medasr_url)
+            if problem:
+                raise ValueError(f"AAROGYA_MEDASR_URL {problem}")
         if self.audio_store == "s3" and not self.audio_s3_bucket:
             raise ValueError("AAROGYA_AUDIO_S3_BUCKET is required with AAROGYA_AUDIO_STORE=s3")
         if self.audio_s3_kms_key_id and self.audio_s3_server_side_encryption != "aws:kms":
@@ -174,6 +182,7 @@ class Settings(BaseSettings):
             "translation_provider": self.translation_provider,
             "tts_provider": self.tts_provider,
             "document_extractor": self.document_extractor,
+            "medasr": "medasr" if self.medasr_url else "",
         }
         return {k: v.strip().lower() for k, v in chosen.items() if v.strip()}
 

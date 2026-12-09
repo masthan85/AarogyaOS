@@ -54,7 +54,7 @@ These items are recorded as open in the existing project documents.
 | A-40 | Patient photo; push reminders | Convenience | A-11; push provider | Photos stored encrypted; reminders contain no clinical text | After object store | 4 |
 | A-41 | Pharmacy stock, brand and batch tracking | Pharmacy operations | A-13 for brand data | Stock moves recorded against dispensing | Extend dispensing | 4 |
 | A-42 | Sarvam extras: batch transcription with speaker labels, document digitisation, pronunciation dictionary for drug names | Quality and coverage | Live runs; stored files | Measured improvement on the evaluation set | After A-02 | 4 |
-| A-43 | Doctor dictation mode and nurse flowsheet extraction | Productivity | Evaluation on your English audio first; a purpose-limited recording type | Evaluated and consented as its own purpose | After A-15 | 4 |
+| A-43 | Doctor dictation mode and nurse flowsheet extraction (evaluation tooling built: MedASR client and `app.speech.batch_eval`; see `SPEECH_ARCHITECTURE.md`) | Productivity | Evaluation on your English audio first; a purpose-limited recording type | Evaluated and consented as its own purpose | After A-15 | 4 |
 | A-44 | Real embeddings and a pgvector index for reference search. A development embedding exists | Retrieval quality | An embedding provider decision | Retrieval quality measured on a gold set | Provider adapter; HNSW index per model | 3 |
 | A-45 | Neurosurgeon review of the neurosurgery note layout | Fit for practice | A neurosurgeon | Layout adjusted under Administration | One review session | 1 |
 | A-46 | Per-user cash drawers and sending claims to insurers | Billing depth | Provider integrations | | After A-37 | 4 |

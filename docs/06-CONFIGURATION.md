@@ -32,6 +32,7 @@ Two behaviours are worth knowing before you start. If a variable is absent, its 
 | Variable | Default | Meaning |
 |---|---|---|
 | `AAROGYA_SPEECH_PROVIDER` | empty (becomes `development` outside production) | `sarvam` or `development`. Production must choose explicitly |
+| `AAROGYA_MEDASR_URL` | empty | Google Health's MedASR on your server, for evaluating dictation (`python -m app.speech.batch_eval`). Not used for consultation recordings. https, or http on a private network |
 | `AAROGYA_SPEECH_FALLBACK_PROVIDER` | empty | Provider to try if the first is unavailable. In production it must also be an approved provider |
 | `AAROGYA_PATIENT_DATA_PROVIDERS` | `[]` | JSON list of vendors with a signed data-processing agreement. Production refuses to start if any configured speech, model, embedding, translation or read-aloud provider is not listed |
 | `AAROGYA_SINGLE_INSTANCE_GUARD` | on in production without Redis | Holds a database advisory lock so only one process serves recordings; any other reports `standby` on `/ready`. Off by default when `AAROGYA_REDIS_URL` is set, because live state is then shared |
