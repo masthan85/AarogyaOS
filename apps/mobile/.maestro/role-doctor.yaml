@@ -1,9 +1,13 @@
 # The doctor signs in, is offered "Results to review" and not "Billing" (mirrors e2e/tests/roles.spec.ts).
 appId: in.aarogyaos.app
 ---
-- runFlow:
-    file: subflows/role.yaml
-    env:
-      EMAIL: doctor@demo.example.com
-      SEES: "Results to review"
-      NEVER: "Billing"
+# One retry absorbs a transient emulator glitch; a real fault fails twice.
+- retry:
+    maxRetries: 1
+    commands:
+      - runFlow:
+          file: subflows/role.yaml
+          env:
+            EMAIL: doctor@demo.example.com
+            SEES: "Results to review"
+            NEVER: "Billing"

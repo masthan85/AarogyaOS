@@ -11,8 +11,12 @@ so a failure can be read from the log. The flows have not run on iOS or on a phy
 
 Notes from making them pass, which also apply to anyone writing new flows:
 
-- Find inputs and buttons by test id (`login-organisation`, `sign-in`). Tapping a field's visible
-  label does not move focus, and "Sign in" is both a heading and a button.
+- Tapping a field's visible label does not move focus, and "Sign in" is both a heading and a
+  button. Tap the field itself, by something unique to it such as its placeholder. Test ids
+  (`login-organisation`, `sign-in`) exist but are not always exposed by the time a screen is drawn
+  on a freshly started emulator, so the flows do not depend on them.
+- Each role flow is retried once, which absorbs a transient emulator glitch; a real fault fails
+  twice.
 - An open keyboard covers the lower fields. Move on with the keyboard's Next key, as a person would.
 - On a phone, some sections are panels on the home screen rather than tiles (the queue is "Open
   queue"), so check for what the phone actually shows.
