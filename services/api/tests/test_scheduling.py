@@ -9,7 +9,15 @@ from sqlalchemy.orm import Session
 
 from app.modules.scheduling.models import Appointment
 from tests.conftest import make_staff
-from tests.helpers import make_facility, make_patient, make_practitioner, reception, slot, tomorrow
+from tests.helpers import (
+    IST,
+    make_facility,
+    make_patient,
+    make_practitioner,
+    reception,
+    slot,
+    tomorrow,
+)
 
 ORG = "alpha-clinic"
 H = dict[str, str]
@@ -45,9 +53,14 @@ def book(
 def insert_today(
     db: Session, c: dict[str, Any], patient: dict[str, Any], offset_hours: int = 0
 ) -> str:
-    """A scheduled appointment starting now, inserted directly so check-in tests are time-independent."""
+    """A scheduled appointment today, inserted directly so check-in tests are time-independent.
+
+    Appointments are spaced an hour apart to avoid clashing for the doctor. The spacing goes forward
+    before noon in India and backward after it, so every one stays on today's date there: forward
+    from 23:07 would land tomorrow, and check-in rightly refuses tomorrow's appointments."""
     org_id = db.execute(text("select id from organisations limit 1")).scalar_one()
-    start = datetime.now(UTC) + timedelta(hours=offset_hours)
+    direction = 1 if datetime.now(IST).hour < 12 else -1
+    start = datetime.now(UTC) + timedelta(hours=direction * offset_hours)
     a = Appointment(
         organisation_id=org_id,
         patient_id=patient["id"],
