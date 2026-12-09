@@ -65,6 +65,8 @@ jobs:
     env:
       AAROGYA_DATABASE_URL: postgresql+psycopg://aarogya_app:devpass@localhost:5432/aarogya
       AAROGYA_CORS_ORIGINS: '["http://localhost:8081"]'
+      # Invents a report and never reads the file, for the outside-report test.
+      AAROGYA_DOCUMENT_EXTRACTOR: development
       CI: "1"
       EXPO_NO_TELEMETRY: "1"
     steps:

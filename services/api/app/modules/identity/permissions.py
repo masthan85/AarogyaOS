@@ -55,6 +55,7 @@ PERMISSIONS: dict[str, str] = {
     "order:read": "View investigation orders",
     "result:enter": "Enter investigation results",
     "result:review": "Review investigation results",
+    "document:import": "Read an outside report and file what it contains after review",
     "followup:write": "Create and update follow-ups",
     "followup:read": "View follow-ups",
     # Phase 4: consent, recording and transcripts.
@@ -144,6 +145,7 @@ _DOCTOR = [
     "prescription:sign",
     "order:write",
     "result:review",
+    "document:import",
     "followup:write",
     *_CONSENT,
     *_AI,

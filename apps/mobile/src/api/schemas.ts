@@ -604,7 +604,9 @@ export const worklistOrderSchema = z.object({
 export const reportedResultSchema = z.object({
   id: z.string(),
   patient_id: z.string(),
-  service_request_id: z.string(),
+  /** Empty for a result filed from an outside report. */
+  service_request_id: z.string().nullable(),
+  source: z.string().optional(),
   test_name: z.string(),
   value_numeric: z.coerce.number().nullable(),
   value_text: z.string().nullable(),
@@ -754,3 +756,61 @@ export const daySchema = z.object({
 export type Price = z.infer<typeof priceSchema>;
 export type Claim = z.infer<typeof claimSchema>;
 export type DaySummary = z.infer<typeof daySchema>;
+
+// ---- outside reports ---------------------------------------------------------------------------
+
+const nullableText = z.string().nullable().optional();
+
+export const importItemSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['LAB_RESULT', 'RADIOLOGY_REPORT', 'MEDICATION', 'IMMUNISATION']),
+  segment: z.number(),
+  decision: z.enum(['ACCEPTED', 'LEFT_OUT']).nullable().optional(),
+  created_id: nullableText,
+  code: nullableText,
+  code_system: nullableText,
+  test_name: nullableText,
+  value_numeric: nullableText,
+  value_text: nullableText,
+  unit: nullableText,
+  ref_low: nullableText,
+  ref_high: nullableText,
+  ref_text: nullableText,
+  observed_on: nullableText,
+  study: nullableText,
+  conclusion: nullableText,
+  name: nullableText,
+  dosage: nullableText,
+  instructions: nullableText,
+  route: nullableText,
+  prescribed_on: nullableText,
+  vaccine: nullableText,
+  given_on: nullableText,
+  dose_number: z.number().nullable().optional(),
+  batch_number: nullableText,
+});
+export type ImportItem = z.infer<typeof importItemSchema>;
+
+export const importSegmentSchema = z.object({
+  document_type: z.string(),
+  pages: z.array(z.number().nullable()),
+  patient: z.object({ name: nullableText, birth_date: nullableText, gender: nullableText }).nullable().optional(),
+  patient_match: z.enum(['MATCH', 'MISMATCH', 'UNKNOWN']),
+  skipped: z.number(),
+  note: nullableText,
+});
+export type ImportSegment = z.infer<typeof importSegmentSchema>;
+
+export const documentImportSchema = z.object({
+  id: z.string(),
+  patient_id: z.string(),
+  status: z.enum(['PENDING_REVIEW', 'ACCEPTED', 'DISCARDED']),
+  provider: z.string(),
+  mime_type: z.string(),
+  size_bytes: z.number(),
+  segments: z.array(importSegmentSchema),
+  items: z.array(importItemSchema),
+  created_at: z.string(),
+  reviewed_at: z.string().nullable(),
+});
+export type DocumentImport = z.infer<typeof documentImportSchema>;

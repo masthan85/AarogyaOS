@@ -25,6 +25,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+import app.modules.documents.models  # noqa: F401  (investigation_results refers to document_imports)
 from app.core.db import Base, TimestampMixin, new_uuid
 
 SOURCES = (
@@ -237,9 +238,11 @@ class InvestigationResult(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_uuid)
     organisation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("organisations.id"))
     patient_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("patients.id"), index=True)
-    service_request_id: Mapped[uuid.UUID] = mapped_column(
+    # Empty only for a result read from an outside report, which then names its import.
+    service_request_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("service_requests.id"), index=True
     )
+    document_import_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("document_imports.id"))
     test_name: Mapped[str] = mapped_column(String(200))
     value_numeric: Mapped[Decimal | None] = mapped_column(Numeric(14, 4))
     value_text: Mapped[str | None] = mapped_column(String(500))

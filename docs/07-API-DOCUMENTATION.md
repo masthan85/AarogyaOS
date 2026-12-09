@@ -437,6 +437,17 @@ Generated from the router files; the permission column shows the permission decl
 | GET | `/departments` | department:read |
 | POST | `/departments` | department:manage |
 
+## Outside reports (migration 0018)
+
+A doctor (`document:import`) uploads a laboratory or radiology report, prescription or vaccination record from elsewhere; software reads it into a proposal; the doctor files what they have checked. Nothing reaches the chart before that.
+
+- `POST /patients/{id}/document-imports` with the file itself as the body and `Content-Type: application/pdf`, `image/jpeg` or `image/png` (up to the request limit, 5 MB). The first bytes must match the type, or 415. Needs the organisation's AI processing switched on, the patient's `AI_PROCESSING` consent (409 `consent_required`) and AI allowance left; it counts as one AI call (`feature: document_import`). Returns the proposal: `segments` (one per document found in the file, with its type, pages, the patient it names and `patient_match`: `MATCH`, `MISMATCH` or `UNKNOWN`, entries `skipped` because a name or value was missing, and a `note` when a part could not be used) and `items` (each `LAB_RESULT`, `RADIOLOGY_REPORT`, `MEDICATION` or `IMMUNISATION`, with the values as printed and any LOINC or SNOMED-CT code). The file is not stored. A reader failure returns 503 and stores nothing.
+- `GET /patients/{id}/document-imports`, `GET /document-imports/{id}`.
+- `POST /document-imports/{id}/review` `{accept: [item ids], patient_confirmed}` files the accepted items and leaves the rest out: results go to the patient's results with `source: IMPORTED_DOCUMENT`, no order, marked reviewed by this doctor and interpreted against the printed range; medicines to the medication list and vaccinations to the history, marked verified. If an accepted item comes from a part whose patient is not a `MATCH`, `patient_confirmed` must be true (409 `patient_mismatch`). A reviewed import cannot be reviewed again (409).
+- `POST /document-imports/{id}/discard` files nothing.
+
+Audited as `DOCUMENT_READ` and `DOCUMENT_IMPORT_REVIEWED`, with counts only, never content.
+
 ## Two-step sign-in (migration 0015)
 Authenticator-app TOTP (RFC 6238: SHA-1, six digits, 30 seconds, one step either side allowed) with eight single-use recovery codes.
 - `GET /auth/mfa` returns `{enabled, recovery_codes_remaining}`.

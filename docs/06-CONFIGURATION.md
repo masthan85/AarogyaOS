@@ -63,6 +63,8 @@ Storage credentials are never settings: the S3 client reads the standard AWS cha
 | `AAROGYA_ANTHROPIC_MODEL` | `claude-opus-5-5` | Model identifier sent to the API |
 | `AAROGYA_SARVAM_LLM_MODEL` | `sarvam-105b` | Model used when the provider is `sarvam` |
 | `AAROGYA_SELF_HOSTED_LLM_URL` | empty | OpenAI-compatible server (vLLM, Ollama). Checked at startup; a model name is then required |
+| `AAROGYA_DOCUMENT_EXTRACTOR` | empty (off) | Reading outside reports: `medical_data_toolkit` (Google Health's Medical Data Toolkit, run as a service you host) or `development` (invents a report and never reads the file; refused in production). In production the value must also be in `AAROGYA_PATIENT_DATA_PROVIDERS` |
+| `AAROGYA_DOCUMENT_EXTRACTOR_URL` | empty | The toolkit's address, for example `http://10.0.0.5:8080`. https, or plain http only on a private network or this machine |
 | `AAROGYA_SELF_HOSTED_LLM_MODEL` | empty | Model name on that server |
 | `AAROGYA_SELF_HOSTED_LLM_API_KEY` | empty | Optional key for that server |
 | `AAROGYA_SELF_HOSTED_LLM_JSON_MODE` | false | Set true only if the server supports `response_format: json_object` |

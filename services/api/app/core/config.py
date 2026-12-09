@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     embedding_provider: str = ""
     llm_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
     ai_analyses_per_minute: int = Field(default=6, ge=1, le=60)
+    # Reading outside reports into proposals (app/modules/documents). "" is off; "development"
+    # returns invented reports; "medical_data_toolkit" calls Google Health's toolkit at the URL.
+    document_extractor: Literal["", "development", "medical_data_toolkit"] = ""
+    document_extractor_url: str = ""
     speech_provider: str = ""
     # Sarvam AI streaming speech-to-text (see app/speech/sarvam.py). Registered only with a key.
     sarvam_api_key: SecretStr = SecretStr("")
@@ -101,6 +105,16 @@ class Settings(BaseSettings):
                 raise ValueError(f"AAROGYA_SELF_HOSTED_LLM_URL {problem}")
             if not self.self_hosted_llm_model:
                 raise ValueError("AAROGYA_SELF_HOSTED_LLM_MODEL is required with a model address")
+        if self.document_extractor == "medical_data_toolkit":
+            from app.modules.documents.extractor import address_problem
+
+            problem = (
+                address_problem(self.document_extractor_url)
+                if self.document_extractor_url
+                else "is required"
+            )
+            if problem:
+                raise ValueError(f"AAROGYA_DOCUMENT_EXTRACTOR_URL {problem}")
         if self.audio_store == "s3" and not self.audio_s3_bucket:
             raise ValueError("AAROGYA_AUDIO_S3_BUCKET is required with AAROGYA_AUDIO_STORE=s3")
         if self.audio_s3_kms_key_id and self.audio_s3_server_side_encryption != "aws:kms":
@@ -120,6 +134,10 @@ class Settings(BaseSettings):
                 raise ValueError("AAROGYA_DATABASE_URL still uses the development password")
             if self.field_encryption_key == _DEV_FIELD_KEY:
                 raise ValueError("AAROGYA_FIELD_ENCRYPTION_KEY must be set in production")
+            if self.document_extractor == "development":
+                raise ValueError(
+                    "AAROGYA_DOCUMENT_EXTRACTOR=development invents reports; not in production"
+                )
             approved = {p.strip().lower() for p in self.patient_data_providers}
             for setting, value in self.external_providers().items():
                 if value not in approved:
@@ -142,6 +160,7 @@ class Settings(BaseSettings):
             "embedding_provider": self.embedding_provider,
             "translation_provider": self.translation_provider,
             "tts_provider": self.tts_provider,
+            "document_extractor": self.document_extractor,
         }
         return {k: v.strip().lower() for k, v in chosen.items() if v.strip()}
 

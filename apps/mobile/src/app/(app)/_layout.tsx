@@ -64,6 +64,7 @@ export default function AppLayout() {
       <Stack.Screen name="triage/[appointmentId]" options={{ title: 'Triage' }} />
       <Stack.Screen name="consultation/[id]" options={{ title: 'Consultation' }} />
       <Stack.Screen name="consent/[patientId]" options={{ title: 'Consent' }} />
+      <Stack.Screen name="imports/[id]" options={{ title: 'Outside report' }} />
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       <Stack.Screen name="admin/index" options={{ title: 'Administration' }} />
       <Stack.Screen name="admin/policy" options={{ title: 'Organisation settings' }} />

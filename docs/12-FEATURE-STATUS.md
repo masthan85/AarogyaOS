@@ -64,7 +64,7 @@ This is the evidence-based inventory of what exists. Status words are used stric
 | Procedures, vaccines, referrals | Working (tested) | `test_history.py`. No vaccine schedule or reminders; no referral letter sending |
 | Pharmacy dispensing record | Working (tested) | `test_dispensing.py`. No stock, brand or batch tracking |
 | Coded diagnoses and medicines (ICD, SNOMED, LOINC) | Not built | Needs a licensed terminology service. Code fields exist and stay empty |
-| Result file upload (PDF, images) | Not built | Needs object store |
+| Outside reports (lab, radiology, prescription, vaccination) read from a PDF or photo and filed after a doctor's review | Working (tested) | `test_document_imports.py`, `imports.spec.ts`. Tested against a fake reader and a fake toolkit server; not yet run against the real Medical Data Toolkit. The file itself is not stored |
 | Care-team scoping, break-glass access | Not built | Any clinician in the organisation can open any patient; all access audited |
 
 ## Consent and recording

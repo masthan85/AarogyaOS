@@ -100,6 +100,20 @@ audit --omit=dev` reports 43 findings (27 high), all transitive build/test tooli
 `node-forge` via Expo's signing tooling, `braces`/`micromatch`); none is code shipped inside the app bundle. They
 are cleared by upgrading Expo SDK; track that.
 
+## Reading outside reports
+
+AarogyaOS does not read documents itself. It calls Google Health's open-source [Medical Data Toolkit](https://github.com/Google-Health/medical-data-toolkit) (Apache 2.0), run as a separate service you host, at `AAROGYA_DOCUMENT_EXTRACTOR_URL` with `AAROGYA_DOCUMENT_EXTRACTOR=medical_data_toolkit`. The toolkit classifies each document, extracts it with a language model, codes laboratory and radiology tests to LOINC and medicines and vaccines to SNOMED CT India, and returns ABDM-profile FHIR. It handles laboratory and radiology reports, prescriptions and vaccination records; not handwritten documents.
+
+What the toolkit needs, from its repository:
+
+- **A language model.** It reaches models through `litellm` or a client you provide. Point it at a model you host (for example MedGemma 2 E4B under vLLM or Ollama, which needs one 24 GB GPU) so that no document leaves your network. If it is pointed at a cloud model instead, that vendor receives patient documents and needs a signed data agreement first.
+- **Terminology files.** A LOINC release (free, with registration) and the SNOMED CT India Drug Extension and vaccine sets from NRCeS. Its `build_all_kbs` command builds offline lookup tables from them.
+- **Its container.** Built from its Dockerfile; it serves `POST /document_to_fhir`.
+
+Before real use: measure how accurately it reads typical Indian reports from your laboratories against values checked by hand, and record the result here. Until then, every value a doctor files from an outside report rests on that doctor's check. This integration has been tested against a fake toolkit server, not the real one.
+
+The uploaded file is not stored. Only what was read from it, and the doctor's decisions, are kept, in `document_imports`.
+
 ## Not done
 Container image build and registry (no Docker in the build environment, so the Dockerfile/compose changes are
 untested), Kubernetes/Terraform manifests, TLS and WAF, secret manager integration, managed-Postgres setup, S3 audio

@@ -499,7 +499,9 @@ def lab_result(r: Any, encounter_id: uuid.UUID | None, patient_id: uuid.UUID) ->
             "subject": ref("Patient", patient_id),
             "encounter": ref("Encounter", encounter_id) if encounter_id else None,
             "effectiveDateTime": _iso(r.reported_at),
-            "basedOn": [ref("ServiceRequest", r.service_request_id)],
+            "basedOn": [ref("ServiceRequest", r.service_request_id)]
+            if r.service_request_id
+            else [],
             **value,
             "interpretation": [
                 {"coding": [{"system": INTERPRETATION, "code": interp[0], "display": interp[1]}]}
