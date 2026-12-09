@@ -113,6 +113,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 api_key=settings.self_hosted_llm_api_key.get_secret_value(),
                 timeout_seconds=settings.llm_timeout_seconds,
                 json_mode=settings.self_hosted_llm_json_mode,
+                thinking=settings.self_hosted_llm_thinking,
+                extra_body=settings.self_hosted_llm_extra_body,
             ),
         )
     else:

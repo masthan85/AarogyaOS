@@ -68,6 +68,8 @@ Storage credentials are never settings: the S3 client reads the standard AWS cha
 | `AAROGYA_SELF_HOSTED_LLM_MODEL` | empty | Model name on that server |
 | `AAROGYA_SELF_HOSTED_LLM_API_KEY` | empty | Optional key for that server |
 | `AAROGYA_SELF_HOSTED_LLM_JSON_MODE` | false | Set true only if the server supports `response_format: json_object` |
+| `AAROGYA_SELF_HOSTED_LLM_THINKING` | false | Lets a reasoning model (MedGemma 2, Gemma 4) reason before answering. Only the final answer is used; reasoning is never stored. Slower: raise `AAROGYA_LLM_TIMEOUT_SECONDS` |
+| `AAROGYA_SELF_HOSTED_LLM_EXTRA_BODY` | `{}` | Server-specific request options as JSON, e.g. `{"top_p": 0.95}`. May not set `model`, `messages`, `stream` or `n` (refused at start-up) |
 | `AAROGYA_EMBEDDING_PROVIDER` | empty (becomes `development` outside production) | Embeddings for reference search; only a development stand-in exists |
 | `AAROGYA_LLM_TIMEOUT_SECONDS` | 60 | Per model call, up to 120 |
 | `AAROGYA_AI_ANALYSES_PER_MINUTE` | 6 | Analysis runs per user; counted from database rows so correct across replicas |

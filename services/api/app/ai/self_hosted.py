@@ -6,6 +6,12 @@ patient text to a vendor still use the assistant. Everything that makes a result
 JSON parsing, schema checks, exact-quote grounding, safety rules, clinician review) still happens in
 our code afterwards, exactly as for any other provider.
 
+Reasoning models. MedGemma 2 and the rest of the Gemma 4 family reason before answering when the
+system prompt starts with `<|think|>` (the convention Google's own Medical Data Toolkit uses). That
+is off unless `thinking` is set. Whether or not it is on, only the final answer is used: a separate
+`reasoning_content` field is ignored, and a reasoning block left in the text
+(`<|channel>thought ... <channel|>`) is removed before parsing. Reasoning is never stored or logged.
+
 Not run against a real server in this repository: tested against a fake one. Which model to use is a
 separate question that needs an evaluation on clinician-labelled transcripts before real use.
 
@@ -15,7 +21,9 @@ or logs.
 """
 
 import ipaddress
+import re
 import time
+from typing import Any
 from urllib.parse import urlparse
 
 import httpx
@@ -23,6 +31,10 @@ import httpx
 from app.ai.llm import LLMError, LLMRequest, LLMResponse
 
 NAME = "self_hosted"
+THINK = "<|think|>"
+THOUGHTS = re.compile(r"<\|channel>thought\n.*?(?:<channel\|>|$)", re.DOTALL)
+# Request fields an operator's server options may not replace.
+PROTECTED = frozenset({"model", "messages", "stream", "n"})
 
 
 def address_problem(url: str) -> str | None:
@@ -56,6 +68,8 @@ class SelfHostedLLMProvider:
         api_key: str = "",
         timeout_seconds: float = 60.0,
         json_mode: bool = False,
+        thinking: bool = False,
+        extra_body: dict[str, Any] | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         problem = address_problem(base_url)
@@ -68,16 +82,23 @@ class SelfHostedLLMProvider:
         self._headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._timeout = timeout_seconds
         self._json_mode = json_mode
+        self._thinking = thinking
+        clash = PROTECTED & set(extra_body or {})
+        if clash:
+            raise ValueError(f"Server options may not set {', '.join(sorted(clash))}")
+        self._extra = dict(extra_body or {})
         self._transport = transport
 
     def __repr__(self) -> str:
         return f"SelfHostedLLMProvider(model={self.model!r})"
 
     async def complete(self, request: LLMRequest) -> LLMResponse:
+        system = f"{THINK} {request.system}" if self._thinking else request.system
         body: dict[str, object] = {
+            **self._extra,
             "model": self.model,
             "messages": [
-                {"role": "system", "content": request.system},
+                {"role": "system", "content": system},
                 {"role": "user", "content": request.prompt},
             ],
             "temperature": request.temperature,
@@ -101,13 +122,19 @@ class SelfHostedLLMProvider:
             text = choice["message"]["content"] or ""
         except (ValueError, KeyError, IndexError, TypeError):
             raise LLMError("the self-hosted model sent an answer in an unexpected shape") from None
+        # Only the final answer: reasoning in a separate field is ignored, and a reasoning block
+        # left in the text is removed. An unclosed block (cut off mid-thought) is removed too.
+        text = THOUGHTS.sub("", str(text)).strip()
         if choice.get("finish_reason") == "length":
-            raise LLMError("the self-hosted model's output was cut off")
-        if not str(text).strip():
-            raise LLMError("the self-hosted model returned no text")
+            raise LLMError(
+                "the self-hosted model's output was cut off"
+                + ("" if text else " while it was still reasoning")
+            )
+        if not text:
+            raise LLMError("the self-hosted model returned no final answer")
         usage = data.get("usage") or {}
         return LLMResponse(
-            text=str(text),
+            text=text,
             input_tokens=int(usage.get("prompt_tokens") or 0),
             output_tokens=int(usage.get("completion_tokens") or 0),
             latency_ms=int((time.monotonic() - started) * 1000),

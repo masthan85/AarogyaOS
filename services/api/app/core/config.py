@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     self_hosted_llm_model: str = ""
     self_hosted_llm_api_key: SecretStr = SecretStr("")
     self_hosted_llm_json_mode: bool = False
+    # Let a reasoning model (MedGemma 2, Gemma 4) reason before answering. Slower; only the final
+    # answer is used. Raise AAROGYA_LLM_TIMEOUT_SECONDS when this is on.
+    self_hosted_llm_thinking: bool = False
+    # Extra fields for the server's request, as JSON, e.g. {"top_p": 0.95}. Cannot replace the
+    # model, messages or streaming. Server-specific; check your server's documentation.
+    self_hosted_llm_extra_body: dict[str, Any] = {}
     embedding_provider: str = ""
     llm_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
     ai_analyses_per_minute: int = Field(default=6, ge=1, le=60)
@@ -103,6 +109,13 @@ class Settings(BaseSettings):
             problem = address_problem(self.self_hosted_llm_url)
             if problem:
                 raise ValueError(f"AAROGYA_SELF_HOSTED_LLM_URL {problem}")
+            from app.ai.self_hosted import PROTECTED
+
+            clash = PROTECTED & set(self.self_hosted_llm_extra_body)
+            if clash:
+                raise ValueError(
+                    "AAROGYA_SELF_HOSTED_LLM_EXTRA_BODY may not set " + ", ".join(sorted(clash))
+                )
             if not self.self_hosted_llm_model:
                 raise ValueError("AAROGYA_SELF_HOSTED_LLM_MODEL is required with a model address")
         if self.document_extractor == "medical_data_toolkit":
