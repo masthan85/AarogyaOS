@@ -130,3 +130,15 @@ Not checked: the animation on a real Android or iOS device, where Reanimated run
 
 The five lint warnings left from the third pass were reviewed rather than silenced. Two were real defects: Organisation settings and the GSTIN form reloaded from the server whenever the browser window regained focus, wiping anything typed but not saved. Both now keep unsaved edits on top of the saved values and drop them after a successful save. The other three (the payment amount, the note layout offered once, and the recording hook's pause reference) were rewritten in the patterns React recommends. Both rules are errors again, so new cases fail the build.
 
+
+## Eighth pass: a critique from screenshots, December 2026
+
+Twenty-three screens for six roles were captured at phone, tablet and desktop sizes from the production web build, and the tokens and components were checked in code. There were no gradients, glows or emoji icons, and every text colour pairing passed WCAG AA (the lowest was 5.2:1). The problems were in navigation and one leftover piece of template decoration. All are fixed.
+
+- **Hidden navigation on phones and tablets.** The home screen hid the queue, appointments, results and follow-ups behind its figure cards, which looked like a read-only display. Each card now ends in "Open ›", and every section the role can open is also a tile, so a phone offers the same list as the sidebar. On wide screens the tiles are left out because the sidebar already lists them.
+- **Faint input outlines.** Fields used the decorative border colour at 1.3:1 against white. A separate `inputBorder` token (3.5:1 light, 3.3:1 dark) meets WCAG 1.4.11 for a control's visible boundary. A new test (`design-system/__tests__/tokens.test.ts`) checks every text pairing for 4.5:1 and input outlines for 3:1 in both themes, so a colour change cannot quietly break them.
+- **The greeting banner.** A "Good afternoon" band with the user's name and two decorative rings took about a quarter of a phone screen, under a second "AarogyaOS" header. Home now has one compact header (clinic, date, who is signed in, settings on phones) and the figures start straight after it.
+- **Lonely tiles.** Groups with one tile under their own heading left most of a tablet empty. Six sections or fewer are now one grid under "Sections".
+- **Smaller fixes.** The AI draft's ⚠ ✓ ✕ characters are icons from the set; stray font sizes in the sidebar, the connection banner and the patient name are on the type scale; billing's "End of day" and "Price list" are navigation rows aligned with the list instead of centred text links.
+
+Not covered: screens that need live visits (consultation, triage, invoice detail) were seen only empty, and dark mode was checked by contrast ratio rather than screenshot.

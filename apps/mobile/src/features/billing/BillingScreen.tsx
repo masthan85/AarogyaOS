@@ -8,7 +8,7 @@ import { createInvoice, getInvoices, getToBill } from '@/api/endpoints';
 import { flatten, nextBefore } from '@/api/paging';
 import type { Invoice } from '@/api/schemas';
 import { useAuth } from '@/auth/AuthProvider';
-import { Button, Card, EmptyState, ErrorState, Lead, LoadingState, StatusChip, TabBar } from '@/design-system/components';
+import { Button, Card, EmptyState, ErrorState, Lead, LoadingState, NavRow, StatusChip, TabBar } from '@/design-system/components';
 import { space, type, useTheme } from '@/design-system/tokens';
 import { formatRupees, invoiceState } from '@/domain/billing';
 import { formatDateTime } from '@/domain/dates';
@@ -104,8 +104,9 @@ export function BillingScreen() {
               </Card>
             ))}
             <Button title="Invoice another patient" variant="secondary" onPress={() => setPicking(true)} />
-            <Button title="End of day" variant="ghost" onPress={() => router.push('/billing/day')} />
-            {can(me, 'billing:manage') ? <Button title="Price list and GSTIN" variant="ghost" onPress={() => router.push('/billing/prices')} /> : null}
+            {/* Other billing screens, as rows aligned with the list rather than centred text links. */}
+            <NavRow title="End of day" description="Takings by method and the cash count" onPress={() => router.push('/billing/day')} />
+            {can(me, 'billing:manage') ? <NavRow title="Price list and GSTIN" description="Charges staff pick from, and the clinic's tax details" onPress={() => router.push('/billing/prices')} /> : null}
           </>
         ) : (
           <>
@@ -118,7 +119,7 @@ export function BillingScreen() {
             {invoices.hasNextPage ? (
               <Button title="Show older" variant="ghost" loading={invoices.isFetchingNextPage} onPress={() => void invoices.fetchNextPage()} />
             ) : null}
-            {!canWrite && can(me, 'billing:manage') ? <Button title="Price list and GSTIN" variant="ghost" onPress={() => router.push('/billing/prices')} /> : null}
+            {!canWrite && can(me, 'billing:manage') ? <NavRow title="Price list and GSTIN" description="Charges staff pick from, and the clinic's tax details" onPress={() => router.push('/billing/prices')} /> : null}
           </>
         )}
       </ScrollView>

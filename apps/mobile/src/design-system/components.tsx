@@ -84,7 +84,7 @@ export function TextField({
         placeholderTextColor={t.textMuted}
         style={[
           styles.input,
-          { color: t.text, borderColor: error ? t.danger : t.border, backgroundColor: t.surface },
+          { color: t.text, borderColor: error ? t.danger : t.inputBorder, backgroundColor: t.surface },
         ]}
         {...props}
       />

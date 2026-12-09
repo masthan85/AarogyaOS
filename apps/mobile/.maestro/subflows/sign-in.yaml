@@ -12,8 +12,12 @@ appId: in.aarogyaos.app
     commands:
       - tapOn: "Wait"
       - launchApp
-- tapOn:
-    id: "login-organisation"
+# Found by its placeholder, which is unique and always on screen: test ids are not always exposed
+# by the time the screen is drawn on a freshly started emulator.
+- extendedWaitUntil:
+    visible: "sunrise-clinic"
+    timeout: 20000
+- tapOn: "sunrise-clinic"
 - inputText: "demo-clinic"
 - pressKey: Enter
 - inputText: ${EMAIL}

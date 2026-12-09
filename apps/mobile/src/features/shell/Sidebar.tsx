@@ -39,7 +39,7 @@ function Item({ icon, label, active, onPress }: { icon: IconName; label: string;
       {/* A bar on the left edge marks where you are, alongside the tint and the bold label. */}
       <View accessibilityElementsHidden style={{ position: 'absolute', left: 0, top: 10, bottom: 10, width: 3, borderRadius: 2, backgroundColor: active ? t.primary : 'transparent' }} />
       <Icon name={icon} size={18} color={active ? t.primary : t.textMuted} />
-      <Text style={{ fontSize: 15, fontWeight: active ? '700' : '500', color: active ? t.primary : t.text }}>{label}</Text>
+      <Text style={[type.body, { fontWeight: active ? '700' : '500', color: active ? t.primary : t.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -94,8 +94,8 @@ export function Sidebar() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4, paddingVertical: space.sm }}>
           <Avatar name={me.full_name} size={36} />
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ color: t.text, fontSize: 14, fontWeight: '700' }}>{me.full_name}</Text>
-            <Text numberOfLines={1} style={{ color: t.textMuted, fontSize: 12.5 }}>{me.roles.map(roleLabel).join(', ')}</Text>
+            <Text numberOfLines={1} style={[type.small, { color: t.text, fontWeight: '700' }]}>{me.full_name}</Text>
+            <Text numberOfLines={1} style={[type.caption, { color: t.textMuted, fontWeight: '500' }]}>{me.roles.map(roleLabel).join(', ')}</Text>
           </View>
         </View>
         <Item icon="settings" label="Settings" active={isActive('/settings')} onPress={() => open('/settings')} />

@@ -15,7 +15,7 @@ import { can, roleLabel } from '@/domain/permissions';
 import { isCritical } from '@/domain/worklists';
 import { useFacility } from '@/features/facility/useFacility';
 
-import { arrange, DASHBOARD_ACTIONS, greeting } from './actions';
+import { arrange, DASHBOARD_ACTIONS } from './actions';
 
 type Metric = {
   key: string;
@@ -27,7 +27,13 @@ type Metric = {
   hint: string;
   hot: boolean;
   href: Href;
+  /** Shown on the card, because on a touchscreen nothing else says the card can be opened. One
+   * short word, so it fits a phone-width card on one line; the label above says where it leads. */
+  open: string;
 };
+
+/** Up to this many sections are shown as one grid rather than under group headings. */
+const FLAT_UP_TO = 6;
 
 const minutesSince = (iso: string, now: Date) => Math.max(0, Math.round((now.getTime() - new Date(iso).getTime()) / 60000));
 const waitLabel = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
@@ -40,7 +46,7 @@ function MetricTile({ m }: { m: Metric }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${m.label}: ${m.value ?? 'not loaded'}. ${line}`}
+      accessibilityLabel={`${m.label}: ${m.value ?? 'not loaded'}. ${line}. Opens ${m.label.toLowerCase()}.`}
       onPress={() => router.push(m.href)}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         {
@@ -62,6 +68,10 @@ function MetricTile({ m }: { m: Metric }) {
       </View>
       <Text style={[type.hero, { color: m.hot ? t.warning : t.text }]}>{m.value ?? '–'}</Text>
       <Text style={[type.small, { color: m.hot ? t.warning : t.textMuted, fontWeight: m.hot ? '700' : '400' }]} numberOfLines={2}>{line}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 'auto' }}>
+        <Text style={[type.small, { color: t.primary, fontWeight: '700' }]}>{m.open}</Text>
+        <Icon name="chevron-right" size={16} color={t.primary} />
+      </View>
     </Pressable>
   );
 }
@@ -165,28 +175,33 @@ export function DashboardScreen() {
     ...(canQueue ? [{
       key: 'queue', icon: 'users' as const, label: 'Waiting now', href: '/queue' as const,
       value: queue.data ? waiting.length : null, failed: queue.isError,
-      hint: waiting.length ? `Longest wait ${waitLabel(longest)}` : 'Nobody waiting', hot: longest >= 45,
+      hint: waiting.length ? `Longest wait ${waitLabel(longest)}` : 'Nobody waiting', hot: longest >= 45, open: 'Open',
     }] : []),
     ...(canAppts ? [{
       key: 'appts', icon: 'calendar' as const, label: 'Booked today', href: '/appointments' as const,
       value: appts.data ? booked.length : null, failed: appts.isError,
-      hint: booked.length ? `${done} completed` : 'None booked', hot: false,
+      hint: booked.length ? `${done} completed` : 'None booked', hot: false, open: 'Open',
     }] : []),
     ...(canResults ? [{
       key: 'results', icon: 'activity' as const, label: 'Results to review', href: '/results' as const,
       value: results.data ? results.data.length : null, failed: results.isError,
-      hint: critical > 0 ? `${critical} critical` : results.data?.length ? 'None critical' : 'Nothing waiting', hot: critical > 0,
+      hint: critical > 0 ? `${critical} critical` : results.data?.length ? 'None critical' : 'Nothing waiting', hot: critical > 0, open: 'Open',
     }] : []),
     ...(canFollow ? [{
       key: 'follow', icon: 'clock' as const, label: 'Follow-ups due', href: '/follow-ups' as const,
       value: follow.data ? overdue + dueToday : null, failed: follow.isError,
-      hint: overdue > 0 ? `${overdue} overdue` : dueToday > 0 ? 'Due today' : 'None due', hot: overdue > 0,
+      hint: overdue > 0 ? `${overdue} overdue` : dueToday > 0 ? 'Due today' : 'None due', hot: overdue > 0, open: 'Open',
     }] : []),
   ];
 
-  // Screens the figures above already open are not repeated as tiles below.
-  const shown = new Set(metrics.map((m) => ({ queue: 'queue', appts: 'appointments', results: 'results', follow: 'follow-ups' })[m.key]));
-  const groups = arrange(DASHBOARD_ACTIONS.filter((a) => !shown.has(a.key)), (p) => can(me, p));
+  // Every section the person can open is a tile, so a phone or tablet offers the same complete list
+  // as the sidebar does on a wide screen. With a handful of sections, headings over one or two tiles each
+  // only add gaps, so they are shown as one grid.
+  const grouped = arrange(DASHBOARD_ACTIONS, (p) => can(me, p));
+  const total = grouped.reduce((n, g) => n + g.actions.length, 0);
+  const groups = total <= FLAT_UP_TO && grouped.length > 1
+    ? [{ group: 'all', title: 'Sections', actions: grouped.flatMap((g) => g.actions) }]
+    : grouped;
   const roles = me.roles.map(roleLabel).join(', ');
   const place = org.data?.name ?? (me.organisation_id ? '' : 'Platform');
   const edge = wide ? space.lg : space.md;
@@ -196,43 +211,37 @@ export function DashboardScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space.xl + insets.bottom, paddingTop: wide ? space.lg + insets.top : 0 }}>
-      <Reveal index={step++}>
-        <View
-          style={{
-            backgroundColor: t.hero,
-            marginHorizontal: wide ? edge : 0,
-            borderRadius: wide ? radius.lg : 0,
-            paddingHorizontal: wide ? space.xl : space.md,
-            paddingTop: wide ? space.lg : space.sm,
-            paddingBottom: wide ? space.xl : space.lg,
-            gap: space.md,
-            overflow: 'hidden',
-          }}>
-          {/* Two quiet rings in the corner give the band some depth; they carry no meaning. */}
-          <View pointerEvents="none" accessibilityElementsHidden style={{ position: 'absolute', right: -60, top: -80, width: 260, height: 260, borderRadius: 130, borderWidth: 36, borderColor: 'rgba(255,255,255,0.05)' }} />
-          <View pointerEvents="none" accessibilityElementsHidden style={{ position: 'absolute', right: 80, bottom: -120, width: 200, height: 200, borderRadius: 100, borderWidth: 24, borderColor: 'rgba(255,255,255,0.04)' }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIN_TOUCH_SMALL }}>
-            <Text style={[type.small, { color: t.heroMuted, fontWeight: '600' }]}>
-              {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
-            </Text>
-            {wide ? null : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Settings"
-                onPress={() => router.push('/settings')}
-                hitSlop={8}
-                style={({ pressed }) => ({ width: MIN_TOUCH_SMALL, height: MIN_TOUCH_SMALL, borderRadius: MIN_TOUCH_SMALL / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)', opacity: pressed ? 0.7 : 1 })}>
-                <Icon name="settings" size={20} color={t.heroText} />
-              </Pressable>
-            )}
-          </View>
-          <View style={{ gap: space.xs }}>
-            <Text style={[type.body, { color: t.heroMuted }]}>{greeting(now.getHours())}</Text>
-            <Text style={[type.hero, { color: t.heroText }]}>{me.full_name}</Text>
-            <Text style={[type.small, { color: t.heroMuted }]}>{[roles, place].filter(Boolean).join(' at ')}</Text>
-          </View>
+      {/* Who and where, in one compact header: the space below belongs to the clinic's day. */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.md,
+          paddingHorizontal: edge,
+          paddingTop: wide ? 0 : space.md + insets.top,
+          paddingBottom: wide ? 0 : space.md,
+          backgroundColor: wide ? 'transparent' : t.surface,
+          borderBottomWidth: wide ? 0 : 1,
+          borderBottomColor: t.border,
+        }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          {place ? <Text style={[type.caption, { color: t.textMuted }]} numberOfLines={1}>{place}</Text> : null}
+          <Text accessibilityRole="header" style={[type.display, { color: t.text }]}>
+            {now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+          </Text>
+          <Text style={[type.small, { color: t.textMuted }]} numberOfLines={1}>{[me.full_name, roles].filter(Boolean).join(' · ')}</Text>
         </View>
-      </Reveal>
+        {wide ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            onPress={() => router.push('/settings')}
+            hitSlop={8}
+            style={({ pressed }) => ({ width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: t.neutralSoft, opacity: pressed ? 0.7 : 1 })}>
+            <Icon name="settings" size={20} color={t.text} />
+          </Pressable>
+        )}
+      </View>
 
       <View style={{ padding: edge, gap: space.lg }}>
         {metrics.length ? (
@@ -254,7 +263,8 @@ export function DashboardScreen() {
           </Reveal>
         ) : null}
 
-        {groups.length === 0 && metrics.length === 0 ? (
+        {/* On a wide screen the sidebar already lists every section; the tiles would repeat it. */}
+        {wide && metrics.length ? null : groups.length === 0 && metrics.length === 0 ? (
           <Card title="Your workspace">
             <Text style={[type.small, { color: t.textMuted }]}>Workflow screens for your role arrive in upcoming releases.</Text>
           </Card>

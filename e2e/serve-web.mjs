@@ -10,7 +10,7 @@ const root = resolve(process.argv[2] ?? 'dist');
 const port = Number(process.argv[3] ?? 8081);
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.ttf': 'font/ttf', '.woff2': 'font/woff2',
 };
 
 const isFile = (p) => existsSync(p) && statSync(p).isFile();
@@ -46,6 +46,9 @@ createServer((req, res) => {
   let file = isFile(asset) ? asset : route(root, path.split('/').filter(Boolean));
   let status = 200;
   if (!file) { file = join(root, '+not-found.html'); status = 404; }
-  res.writeHead(status, { 'Content-Type': types[extname(file)] ?? 'application/octet-stream' });
+  res.writeHead(status, {
+    'Content-Type': types[extname(file)] ?? 'application/octet-stream',
+    'X-Robots-Tag': 'noindex, nofollow, noarchive', // as production hosting should send
+  });
   res.end(readFileSync(file));
 }).listen(port, () => console.log(`Serving ${root} on http://localhost:${port}`));

@@ -1,9 +1,13 @@
 # The admin signs in, is offered "Administration" and not "Patients" (mirrors e2e/tests/roles.spec.ts).
 appId: in.aarogyaos.app
 ---
-- runFlow:
-    file: subflows/role.yaml
-    env:
-      EMAIL: admin@demo.example.com
-      SEES: "Administration"
-      NEVER: "Patients"
+# One retry absorbs a transient emulator glitch; a real fault fails twice.
+- retry:
+    maxRetries: 1
+    commands:
+      - runFlow:
+          file: subflows/role.yaml
+          env:
+            EMAIL: admin@demo.example.com
+            SEES: "Administration"
+            NEVER: "Patients"

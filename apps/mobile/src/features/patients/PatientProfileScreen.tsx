@@ -6,7 +6,7 @@ import { Alert, ScrollView, Text, View } from 'react-native';
 import { getClinicalState, getHolds, getPatient, getTimeline, placeHold, releaseHold } from '@/api/endpoints';
 import { useAuth } from '@/auth/AuthProvider';
 import { AlertBanner, Button, Card, EmptyState, ErrorState, LoadingState, StatusChip, TextField } from '@/design-system/components';
-import { space, useTheme } from '@/design-system/tokens';
+import { space, type, useTheme } from '@/design-system/tokens';
 import { formatDateTime } from '@/domain/dates';
 import { eventLabel } from '@/domain/events';
 import { LANGUAGE_OPTIONS } from '@/domain/languages';
@@ -64,7 +64,7 @@ export function PatientProfileScreen() {
     <ScrollView contentContainerStyle={{ padding: space.md, gap: space.md }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
       {/* Patient header: identity is always the first thing on screen. */}
       <Card>
-        <Text style={{ color: t.text, fontSize: 24, fontWeight: '800' }}>{p.full_name}</Text>
+        <Text accessibilityRole="header" style={[type.display, { color: t.text }]}>{p.full_name}</Text>
         <Text style={{ color: t.textMuted }}>
           {p.mrn} · {p.age_years ?? '?'} yrs{p.dob_is_estimated ? ' (estimated)' : ''} · {p.administrative_gender}
         </Text>

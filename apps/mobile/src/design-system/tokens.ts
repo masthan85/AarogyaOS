@@ -4,6 +4,8 @@ import { Platform, useColorScheme, useWindowDimensions, type ViewStyle } from 'r
  * Colour roles, not colours. Every text/background pairing used by the components was checked against
  * WCAG AA (4.5:1) in both themes. Meaning is never carried by colour alone: states also have words.
  * `*Soft` colours are quiet tints used as backgrounds behind text in the matching strong colour.
+ * `border` is for decorative edges (cards, dividers); the outline of anything a person types into
+ * uses `inputBorder`, which meets the 3:1 contrast WCAG asks of a control's visible boundary.
  */
 const light = {
   background: '#F3F6F8',
@@ -11,6 +13,8 @@ const light = {
   text: '#0E1B2C',
   textMuted: '#4E5D75',
   border: '#DCE3EB',
+  /** The outline of a control a person types into: at least 3:1 against surface and background. */
+  inputBorder: '#7C8AA0',
   primary: '#0A6468',
   primaryText: '#FFFFFF',
   danger: '#B3261E',
@@ -35,6 +39,7 @@ const dark: typeof light = {
   text: '#EAF0F8',
   textMuted: '#9AA8BF',
   border: '#26334B',
+  inputBorder: '#5E6E89',
   primary: '#5CC6C6',
   primaryText: '#06201F',
   danger: '#F2B8B5',
@@ -54,6 +59,8 @@ const dark: typeof light = {
 };
 
 export type Theme = typeof light;
+/** Both palettes, for the contrast test. Screens use `useTheme`. */
+export const themes = { light, dark };
 export const useTheme = (): Theme => (useColorScheme() === 'dark' ? dark : light);
 export const useIsDark = (): boolean => useColorScheme() === 'dark';
 

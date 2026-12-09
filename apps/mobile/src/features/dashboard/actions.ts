@@ -47,6 +47,3 @@ export function arrange(
     actions: actions.filter((a) => a.group === group && allowed(a.permission)),
   })).filter((g) => g.actions.length > 0);
 }
-
-export const greeting = (hour: number): string =>
-  hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';

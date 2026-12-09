@@ -120,6 +120,8 @@ class HardeningMiddleware:
             (b"x-content-type-options", b"nosniff"),
             (b"x-frame-options", b"DENY"),
             (b"referrer-policy", b"no-referrer"),
+            # A clinical system has nothing that belongs in a search index or an AI answer.
+            (b"x-robots-tag", b"noindex, nofollow, noarchive"),
         ]
         if path.startswith("/api/"):
             # Clinical responses must not be stored by browsers or intermediaries.
