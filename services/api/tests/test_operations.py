@@ -48,6 +48,16 @@ def test_api_responses_are_not_cacheable_and_carry_security_headers(client: Test
     assert "strict-transport-security" not in r.headers  # only behind TLS in production
 
 
+def test_search_engines_are_told_to_stay_out(client: TestClient) -> None:
+    # Nothing the API serves belongs in a search index, error pages and health checks included.
+    for path in (f"{API}/languages", "/health", "/does-not-exist"):
+        assert client.get(path).headers["x-robots-tag"] == "noindex, nofollow, noarchive", path
+    robots = client.get("/robots.txt")
+    assert robots.status_code == 200 and robots.headers["content-type"].startswith("text/plain")
+    assert robots.text.splitlines() == ["User-agent: *", "Disallow: /"]
+    assert client.head("/robots.txt").status_code == 200
+
+
 def test_oversized_bodies_are_refused_before_they_are_read(client: TestClient) -> None:
     limit = client.app.state.settings.max_request_bytes  # type: ignore[attr-defined]
     r = client.post(

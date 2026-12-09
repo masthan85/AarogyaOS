@@ -70,7 +70,7 @@ With `AAROGYA_REDIS_URL` set, live transcripts, the duplicate-connection guard a
 
 ## In front of the API
 
-Terminate TLS and add a WAF and rate limits. The API sets HSTS in production and `Cache-Control: no-store` on `/api/`. Pass the real client address to the API (`--proxy-headers` is on), otherwise every user shares one login rate-limit bucket. Request bodies larger than `AAROGYA_MAX_REQUEST_BYTES` (5 MB by default) are refused, and audio frames are capped at 64 KiB on the WebSocket. Keep `/metrics` on the internal network.
+Terminate TLS and add a WAF and rate limits. The API sets HSTS in production and `Cache-Control: no-store` on `/api/`. Pass the real client address to the API (`--proxy-headers` is on), otherwise every user shares one login rate-limit bucket. Request bodies larger than `AAROGYA_MAX_REQUEST_BYTES` (5 MB by default) are refused, and audio frames are capped at 64 KiB on the WebSocket. Keep `/metrics` on the internal network. Whatever serves the web build should also send `X-Robots-Tag: noindex, nofollow, noarchive` on every response, as the API does; the pages and `robots.txt` already say so, and the header covers files a crawler might fetch directly. Do not put the app on the same domain as a public marketing site.
 
 ## Backups and recovery
 
