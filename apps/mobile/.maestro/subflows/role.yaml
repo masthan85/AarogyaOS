@@ -8,7 +8,7 @@ appId: in.aarogyaos.app
       EMAIL: ${EMAIL}
       PASSWORD: "Demo-pass-2026!"
 - extendedWaitUntil:
-    visible: "Today at a glance|The day at the clinic"
+    visible: "Today at a glance|Sections|The day at the clinic"
     timeout: 30000
 - scrollUntilVisible:
     element: ${SEES}

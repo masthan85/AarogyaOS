@@ -3,7 +3,8 @@ import { expect, type Page, type Response } from '@playwright/test';
 /** Demo accounts only: the password is the published demo password, not a secret. */
 export const ORGANISATION = process.env.E2E_ORGANISATION ?? 'demo-clinic';
 export const PASSWORD = process.env.E2E_PASSWORD ?? 'Demo-pass-2026!';
-export const HOME = /Today at a glance|The day at the clinic/;
+/** Every role's home shows today's figures, or its sections when it has no figures. */
+export const HOME = /Today at a glance|^Sections$|The day at the clinic/;
 
 export type Role = 'admin' | 'doctor' | 'nurse' | 'reception' | 'pharmacist' | 'lab' | 'billing';
 

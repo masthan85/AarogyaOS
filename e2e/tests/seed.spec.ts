@@ -18,6 +18,6 @@ test.describe('AarogyaOS', () => {
     await page.getByLabel('Email').fill(EMAIL);
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByText('Today at a glance').or(page.getByText('The day at the clinic')).first()).toBeVisible();
+    await expect(page.getByText(/Today at a glance|^Sections$|The day at the clinic/).first()).toBeVisible();
   });
 });

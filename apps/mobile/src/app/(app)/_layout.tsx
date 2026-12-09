@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { displayFont, layout, useTheme } from '@/design-system/tokens';
+import { displayFont, layout, type, useTheme } from '@/design-system/tokens';
 import { Sidebar } from '@/features/shell/Sidebar';
 import { useAuth } from '@/auth/AuthProvider';
 import { useServerReachable } from '@/services/connectivity';
@@ -20,7 +20,7 @@ function ConnectionBanner() {
   return (
     <View accessibilityRole="alert" accessibilityLiveRegion="assertive" style={{ backgroundColor: t.warningSoft, borderBottomWidth: 1, borderBottomColor: t.warning, paddingTop: 10 + insets.top, paddingBottom: 10, paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right }}>
       <Text style={{ color: t.warning, fontWeight: '700' }}>No connection to the clinic server</Text>
-      <Text style={{ color: t.text, fontSize: 14 }}>Nothing you enter is saved until it returns. Each screen tells you when a save has gone through.</Text>
+      <Text style={[type.small, { color: t.text }]}>Nothing you enter is saved until it returns. Each screen tells you when a save has gone through.</Text>
     </View>
   );
 }
@@ -43,7 +43,8 @@ export default function AppLayout() {
         headerShadowVisible: !wide,
         contentStyle: { backgroundColor: t.background },
       }}>
-      <Stack.Screen name="index" options={{ title: 'AarogyaOS', headerShown: !wide, headerStyle: { backgroundColor: t.hero }, headerTintColor: t.heroText, headerShadowVisible: false }} />
+      {/* Home draws its own compact header: date, clinic and who is signed in. */}
+      <Stack.Screen name="index" options={{ title: 'Home', headerShown: false }} />
       <Stack.Screen name="facilities" options={{ title: 'Facilities' }} />
       <Stack.Screen name="patients/index" options={{ title: 'Patients' }} />
       <Stack.Screen name="patients/new" options={{ title: 'New patient' }} />

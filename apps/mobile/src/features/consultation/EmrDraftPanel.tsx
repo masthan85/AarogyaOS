@@ -5,6 +5,7 @@ import { Alert, Text, View } from 'react-native';
 import { analyseInteraction, getReviewBundle, reviewCandidate } from '@/api/endpoints';
 import type { Candidate } from '@/api/schemas';
 import { Button, Card, EmptyState, StatusChip, TextField } from '@/design-system/components';
+import { Icon } from '@/design-system/icons';
 import { radius, space, type, useTheme } from '@/design-system/tokens';
 import { ASSERTION_LABELS, canReviewKind, extraAccept, flagLabel, KIND_LABELS } from '@/domain/assist';
 import { buildDraft, clearToAccept, progressText, type DraftSection } from '@/domain/emrDraft';
@@ -39,7 +40,12 @@ export function FindingRow({ c, allowed, onDone, showKind }: { c: Candidate; all
           “{e.quote}” <Text style={{ fontStyle: 'normal', fontWeight: '600' }}>— {e.speaker_role.toLowerCase().replace('_', ' ')}</Text>
         </Text>
       ))}
-      {c.risk_flags.map((f) => <Text key={f} style={[type.caption, { color: t.warning }]}>⚠ {flagLabel(f)}</Text>)}
+      {c.risk_flags.map((f) => (
+        <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+          <Icon name="alert-triangle" size={14} color={t.warning} />
+          <Text style={[type.caption, { color: t.warning, flex: 1 }]}>{flagLabel(f)}</Text>
+        </View>
+      ))}
       {!allowed ? <Text style={[type.caption, { color: t.textMuted }]}>The treating doctor reviews this kind of finding.</Text> : null}
       {allowed && editing ? (
         <View style={{ gap: space.sm }}>
@@ -73,7 +79,9 @@ function DecidedRow({ c, text, rejected }: { c: Candidate; text: string; rejecte
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: space.sm, paddingVertical: space.xs + 2, alignItems: 'flex-start' }}>
-      <Text style={{ color: rejected ? t.textMuted : t.success, fontWeight: '800', width: 18 }} accessibilityElementsHidden>{rejected ? '✕' : '✓'}</Text>
+      <View style={{ width: 18, paddingTop: 3 }} accessibilityElementsHidden>
+        <Icon name={rejected ? 'x' : 'check'} size={16} color={rejected ? t.textMuted : t.success} />
+      </View>
       <Text style={[type.body, { flex: 1, color: rejected ? t.textMuted : t.text, textDecorationLine: rejected ? 'line-through' : 'none' }]}>
         {text}
         <Text style={[type.caption, { color: t.textMuted, textDecorationLine: 'none' }]}>
