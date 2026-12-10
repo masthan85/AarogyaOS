@@ -121,6 +121,12 @@ perfect score only shows the harness works.** Real evaluation needs clinician-la
 languages served. Suggestion quality (unsafe / unsupported rate) has no gold set yet; at runtime every
 dropped suggestion is counted. Acceptance rate is recorded but must never be optimised on its own.
 
+`python -m app.ai.eval --provider self_hosted` (or `sarvam`, `anthropic`) builds that provider from
+the API's settings and scores the real model on the same cases, adding the number of cases whose
+answer could not be used (error, timeout, malformed JSON) and the seconds per case. A failed case
+counts its expected findings as missed, so an unreliable model cannot look clean. The cases are sent
+to the provider: invented or consented text only.
+
 ## Causes and follow-ups from the conversation (prompt `extract-v2`)
 
 A `CIRCUMSTANCE` finding captures what led to a problem (fall, accident, lifting), with `event`, `mechanism`, `when`; accepted, it becomes part of the history of the present illness. The prompt also tells the model to ignore greetings and small talk. That instruction is only as good as the model: the app cannot tell small talk from content by itself, so the doctor's accept/reject step and the exact-quote check remain the control. A `FOLLOW_UP` finding whose time is plainly stated ("after 5 days", "in two weeks"; `app/ai/followup_when.py`) offers "Schedule follow-up" on accept; a vague time ("if it gets worse") or a routine ("twice a week") is never turned into a date. The doctor chooses; nurses cannot schedule.
@@ -130,6 +136,26 @@ A `CIRCUMSTANCE` finding captures what led to a problem (fall, accident, lifting
 `AAROGYA_LLM_PROVIDER=self_hosted` with `AAROGYA_SELF_HOSTED_LLM_URL` and `AAROGYA_SELF_HOSTED_LLM_MODEL` sends the assistant's prompts to a model you run (vLLM, Ollama, llama.cpp server or anything speaking the chat-completions interface) instead of a vendor. Only that address is contacted: `https`, or plain `http` for localhost or a private-network address (a public address over `http` is refused at start-up). The same organisation switch and patient AI-processing consent apply, and every guardrail still runs on the output: strict JSON, schema checks, exact-quote grounding, hedging and negation rules, and clinician review.
 
 Built against a fake server only. Which model to use is open: judge any candidate on clinician-labelled Telugu, Hindi, Urdu and English transcripts (`app/ai/eval.py`) before using it with patients. `AAROGYA_SELF_HOSTED_LLM_JSON_MODE=true` asks the server for JSON-only output; turn it on only if your server supports it. It lowers malformed replies but does not make a reply correct.
+
+### MedGemma 2 as the self-hosted model
+
+MedGemma 2 is Google's open medical model, built on Gemma 4, in two sizes (from Google's announcement of 3 December 2026):
+
+| Size | Memory at 16-bit | Hardware |
+|---|---|---|
+| E4B | about 18 GB | one 24 GB GPU (L4, RTX 4090) or a 24 GB+ Mac |
+| 26B MoE (4B active per token) | about 58 GB | one 80 GB GPU (A100, H100) |
+
+Google lists vLLM and Ollama among the ways to run it, both of which this adapter speaks to, so patient text stays on your server. E4B is the practical starting point for one clinic; it also reads document images, so the same server can run the outside-report reader (`OPERATIONS.md`, "Reading outside reports").
+
+1. On the Hugging Face MedGemma 2 collection, accept the Health AI Developer Foundations terms and note the exact model id of the instruction-tuned E4B checkpoint. Its licence allows commercial use; its terms and prohibited-use policy apply.
+2. Serve it with an OpenAI-compatible server on a GPU machine on your private network, for example `vllm serve <model id> --port 8000`.
+3. Point the API at it: `AAROGYA_LLM_PROVIDER=self_hosted`, `AAROGYA_SELF_HOSTED_LLM_URL=http://<gpu host>:8000/v1`, `AAROGYA_SELF_HOSTED_LLM_MODEL=<the name the server reports>`, and `AAROGYA_SELF_HOSTED_LLM_JSON_MODE=true` if the server supports JSON output. In production, list `self_hosted` in `AAROGYA_PATIENT_DATA_PROVIDERS`.
+4. Run `python -m app.ai.eval --provider self_hosted` on the bundled cases, then on clinician-labelled transcripts in your languages, and record the results before any doctor relies on it.
+
+Reasoning. MedGemma 2 can reason before answering. Off by default; `AAROGYA_SELF_HOSTED_LLM_THINKING=true` turns it on by starting the system prompt with `<|think|>`, the Gemma 4 convention Google's Medical Data Toolkit uses. It is slower: raise `AAROGYA_LLM_TIMEOUT_SECONDS` (up to 120) and compare both settings with the evaluation before choosing. Either way, only the final answer is used: a separate `reasoning_content` field is ignored, a `<|channel>thought ... <channel|>` block left in the text is removed before the JSON is parsed, and reasoning is never stored or logged. `AAROGYA_SELF_HOSTED_LLM_EXTRA_BODY` passes server-specific request options as JSON; it cannot replace the model, messages or streaming.
+
+Google's terms for MedGemma state that its outputs are not intended to directly inform diagnosis or treatment without validation. In AarogyaOS every output is a proposal a clinician accepts or rejects, and the guardrails above run on it whichever model produced it.
 
 ## The draft EMR view
 

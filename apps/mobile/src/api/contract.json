@@ -101,6 +101,18 @@
   "specialty",
   "status"
  ],
+ "GET /document-imports/{import_id}": [
+  "created_at",
+  "id",
+  "items",
+  "mime_type",
+  "patient_id",
+  "provider",
+  "reviewed_at",
+  "segments",
+  "size_bytes",
+  "status"
+ ],
  "GET /encounters/{encounter_id}": [
   "conditions",
   "encounter",
@@ -432,6 +444,18 @@
   "prescription_id",
   "status"
  ],
+ "GET /patients/{patient_id}/document-imports": [
+  "created_at",
+  "id",
+  "items",
+  "mime_type",
+  "patient_id",
+  "provider",
+  "reviewed_at",
+  "segments",
+  "size_bytes",
+  "status"
+ ],
  "GET /patients/{patient_id}/encounters": [
   "appointment_id",
   "consultation_started_at",
@@ -492,6 +516,7 @@
   "reported_at",
   "reviewed_at",
   "service_request_id",
+  "source",
   "test_name",
   "unit",
   "value_numeric",
@@ -588,6 +613,7 @@
   "reported_at",
   "reviewed_at",
   "service_request_id",
+  "source",
   "test_name",
   "unit",
   "value_numeric",
@@ -878,6 +904,30 @@
   "id",
   "name",
   "specialty",
+  "status"
+ ],
+ "POST /document-imports/{import_id}/discard": [
+  "created_at",
+  "id",
+  "items",
+  "mime_type",
+  "patient_id",
+  "provider",
+  "reviewed_at",
+  "segments",
+  "size_bytes",
+  "status"
+ ],
+ "POST /document-imports/{import_id}/review": [
+  "created_at",
+  "id",
+  "items",
+  "mime_type",
+  "patient_id",
+  "provider",
+  "reviewed_at",
+  "segments",
+  "size_bytes",
   "status"
  ],
  "POST /encounters/consultation": [
@@ -1553,6 +1603,7 @@
   "reported_at",
   "reviewed_at",
   "service_request_id",
+  "source",
   "test_name",
   "unit",
   "value_numeric",
@@ -1607,6 +1658,18 @@
   "status",
   "withdrawal_reason",
   "withdrawn_at"
+ ],
+ "POST /patients/{patient_id}/document-imports": [
+  "created_at",
+  "id",
+  "items",
+  "mime_type",
+  "patient_id",
+  "provider",
+  "reviewed_at",
+  "segments",
+  "size_bytes",
+  "status"
  ],
  "POST /patients/{patient_id}/identifiers": [
   "id",
@@ -1686,6 +1749,7 @@
   "reported_at",
   "reviewed_at",
   "service_request_id",
+  "source",
   "test_name",
   "unit",
   "value_numeric",

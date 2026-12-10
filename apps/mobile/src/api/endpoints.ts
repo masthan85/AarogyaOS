@@ -49,6 +49,7 @@ import {
   medicationSchema,
   orderSchema,
   colleagueSchema,
+  documentImportSchema,
   invoiceSchema,
   toBillSchema,
   dispensingSchema,
@@ -528,3 +529,22 @@ export const confirmMfa = (code: string) =>
   api.request('/auth/mfa/confirm', z.object({ recovery_codes: z.array(z.string()) }), { method: 'POST', body: { code } });
 export const disableMfa = (body: { password: string; code: string }) =>
   api.request('/auth/mfa/disable', z.undefined(), { method: 'POST', body });
+
+// ---- outside reports ---------------------------------------------------------------------------
+
+/** Reads an outside report into a proposal. The file is sent as it is and not kept by the server. */
+export const uploadDocument = (patientId: string, data: Blob, contentType: string) =>
+  api.request(`/patients/${patientId}/document-imports`, documentImportSchema, {
+    method: 'POST',
+    raw: { data, contentType },
+  });
+export const getDocumentImport = (id: string) => api.request(`/document-imports/${id}`, documentImportSchema);
+export const getDocumentImports = (patientId: string) =>
+  api.request(`/patients/${patientId}/document-imports`, z.array(documentImportSchema));
+export const reviewDocumentImport = (id: string, accept: string[], patientConfirmed: boolean) =>
+  api.request(`/document-imports/${id}/review`, documentImportSchema, {
+    method: 'POST',
+    body: { accept, patient_confirmed: patientConfirmed },
+  });
+export const discardDocumentImport = (id: string) =>
+  api.request(`/document-imports/${id}/discard`, documentImportSchema, { method: 'POST', body: {} });

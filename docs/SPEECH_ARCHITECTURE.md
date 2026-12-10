@@ -125,6 +125,22 @@ limits for your plan, pricing, data retention/training terms, a data-processing 
 Choose `AAROGYA_SARVAM_MODE` deliberately (`codemix` may suit English drug names inside Indic speech, `verbatim`
 keeps spoken numbers un-normalised) and evaluate, do not assume.
 
+## MedASR and a dictation mode (evaluation only)
+
+[MedASR](https://github.com/Google-Health/medasr) is Google Health's open speech-to-text model for medical dictation (Health AI Developer Foundations licence). Google reports 5.2% word errors against 28.2% for Whisper large-v3 on its internal medical dictation test (January 2026); the languages and accents covered are not stated in what we could read. It transcribes a finished recording, not a live stream, and was trained on dictation rather than conversation, so it is not a provider for the consented consultation recording. It is a candidate for a doctor's dictation mode (backlog A-43), to be measured first.
+
+`app/speech/medasr.py` calls Google's own container (`python/serving` in that repository) on your server: `POST <AAROGYA_MEDASR_URL>/v1/audio/transcriptions` with `{"instances": [{"file": "<base64 16 kHz WAV>"}]}`, reading `{"predictions": [{"text": ...}]}`. That server transcribes each file in one pass, so recordings are cut into pieces of at most 20 seconds (the chunk length in Google's notebook) at the quietest 100 ms near each boundary, so a word is not split. Only the configured address is contacted (https, or http on a private network); errors never carry content. In production `medasr` must be listed in `AAROGYA_PATIENT_DATA_PROVIDERS`.
+
+To compare engines on your own recordings:
+
+```bash
+python -m app.speech.batch_eval manifest.json --engine medasr --engine sarvam
+```
+
+The manifest lists 16 kHz mono 16-bit WAV files with a reference transcript and the medical terms to score (format in `app/speech/batch_eval.py`). For each engine it reports word error rate (pooled and per recording), character error rate, the share of medical terms missed, failed recordings (counted as entirely wrong) and processing time per second of audio. It prints scores only, never a transcript.
+
+A fair test for dictation: doctors from your clinics, with their own accents, dictating invented notes that use the medicines and tests you prescribe, in quiet and in normal clinic noise; each reference transcript typed and then checked by a second person; at least a few dozen recordings per speaker group. How good is good enough, and for which languages, is a clinical decision to record with the results. Built and tested against a fake server only.
+
 ## Mobile microphone capture
 `MicrophoneCapture` (`apps/mobile/src/services/audio/capture.ts`) streams 16 kHz mono PCM16 through
 `@siteed/audio-studio` **3.2.1 (pinned exactly)**, read from its published source. Privacy settings that matter:

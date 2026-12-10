@@ -397,7 +397,9 @@ class ResultOut(BaseModel):
 
     id: uuid.UUID
     patient_id: uuid.UUID
-    service_request_id: uuid.UUID
+    # Empty for a result filed from an outside report (source IMPORTED_DOCUMENT).
+    service_request_id: uuid.UUID | None
+    source: str = "LAB_RESULT"
     test_name: str
     value_numeric: Decimal | None
     value_text: str | None

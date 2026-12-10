@@ -32,6 +32,7 @@ Two behaviours are worth knowing before you start. If a variable is absent, its 
 | Variable | Default | Meaning |
 |---|---|---|
 | `AAROGYA_SPEECH_PROVIDER` | empty (becomes `development` outside production) | `sarvam` or `development`. Production must choose explicitly |
+| `AAROGYA_MEDASR_URL` | empty | Google Health's MedASR on your server, for evaluating dictation (`python -m app.speech.batch_eval`). Not used for consultation recordings. https, or http on a private network |
 | `AAROGYA_SPEECH_FALLBACK_PROVIDER` | empty | Provider to try if the first is unavailable. In production it must also be an approved provider |
 | `AAROGYA_PATIENT_DATA_PROVIDERS` | `[]` | JSON list of vendors with a signed data-processing agreement. Production refuses to start if any configured speech, model, embedding, translation or read-aloud provider is not listed |
 | `AAROGYA_SINGLE_INSTANCE_GUARD` | on in production without Redis | Holds a database advisory lock so only one process serves recordings; any other reports `standby` on `/ready`. Off by default when `AAROGYA_REDIS_URL` is set, because live state is then shared |
@@ -63,9 +64,13 @@ Storage credentials are never settings: the S3 client reads the standard AWS cha
 | `AAROGYA_ANTHROPIC_MODEL` | `claude-opus-5-5` | Model identifier sent to the API |
 | `AAROGYA_SARVAM_LLM_MODEL` | `sarvam-105b` | Model used when the provider is `sarvam` |
 | `AAROGYA_SELF_HOSTED_LLM_URL` | empty | OpenAI-compatible server (vLLM, Ollama). Checked at startup; a model name is then required |
+| `AAROGYA_DOCUMENT_EXTRACTOR` | empty (off) | Reading outside reports: `medical_data_toolkit` (Google Health's Medical Data Toolkit, run as a service you host) or `development` (invents a report and never reads the file; refused in production). In production the value must also be in `AAROGYA_PATIENT_DATA_PROVIDERS` |
+| `AAROGYA_DOCUMENT_EXTRACTOR_URL` | empty | The toolkit's address, for example `http://10.0.0.5:8080`. https, or plain http only on a private network or this machine |
 | `AAROGYA_SELF_HOSTED_LLM_MODEL` | empty | Model name on that server |
 | `AAROGYA_SELF_HOSTED_LLM_API_KEY` | empty | Optional key for that server |
 | `AAROGYA_SELF_HOSTED_LLM_JSON_MODE` | false | Set true only if the server supports `response_format: json_object` |
+| `AAROGYA_SELF_HOSTED_LLM_THINKING` | false | Lets a reasoning model (MedGemma 2, Gemma 4) reason before answering. Only the final answer is used; reasoning is never stored. Slower: raise `AAROGYA_LLM_TIMEOUT_SECONDS` |
+| `AAROGYA_SELF_HOSTED_LLM_EXTRA_BODY` | `{}` | Server-specific request options as JSON, e.g. `{"top_p": 0.95}`. May not set `model`, `messages`, `stream` or `n` (refused at start-up) |
 | `AAROGYA_EMBEDDING_PROVIDER` | empty (becomes `development` outside production) | Embeddings for reference search; only a development stand-in exists |
 | `AAROGYA_LLM_TIMEOUT_SECONDS` | 60 | Per model call, up to 120 |
 | `AAROGYA_AI_ANALYSES_PER_MINUTE` | 6 | Analysis runs per user; counted from database rows so correct across replicas |

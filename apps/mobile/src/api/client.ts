@@ -33,6 +33,8 @@ type RequestInitLite = {
   auth?: boolean;
   /** Names one intended action so a retry after a lost reply is not done twice. */
   idempotencyKey?: string;
+  /** A file sent as the request body itself (for example a PDF), instead of JSON. */
+  raw?: { data: Blob; contentType: string };
 };
 
 export class ApiClient {
@@ -79,14 +81,15 @@ export class ApiClient {
 
   private async send(path: string, init: RequestInitLite, accessToken?: string): Promise<Response> {
     const headers: Record<string, string> = { Accept: 'application/json' };
-    if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (init.raw) headers['Content-Type'] = init.raw.contentType;
+    else if (init.body !== undefined) headers['Content-Type'] = 'application/json';
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
     if (init.idempotencyKey) headers['Idempotency-Key'] = init.idempotencyKey;
     try {
       const res = await this.fetchImpl(`${this.opts.baseUrl}${path}`, {
         method: init.method ?? 'GET',
         headers,
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        body: init.raw ? init.raw.data : init.body === undefined ? undefined : JSON.stringify(init.body),
       });
       this.opts.onReachability?.(true);
       return res;

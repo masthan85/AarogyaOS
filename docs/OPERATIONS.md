@@ -100,6 +100,37 @@ audit --omit=dev` reports 43 findings (27 high), all transitive build/test tooli
 `node-forge` via Expo's signing tooling, `braces`/`micromatch`); none is code shipped inside the app bundle. They
 are cleared by upgrading Expo SDK; track that.
 
+## Reading outside reports
+
+AarogyaOS does not read documents itself. It calls Google Health's open-source [Medical Data Toolkit](https://github.com/Google-Health/medical-data-toolkit) (Apache 2.0), run as a separate service you host, at `AAROGYA_DOCUMENT_EXTRACTOR_URL` with `AAROGYA_DOCUMENT_EXTRACTOR=medical_data_toolkit`. The toolkit classifies each document, extracts it with a language model, codes laboratory and radiology tests to LOINC and medicines and vaccines to SNOMED CT India, and returns ABDM-profile FHIR. It handles laboratory and radiology reports, prescriptions and vaccination records; not handwritten documents.
+
+What the toolkit needs, from its repository:
+
+- **A language model that reads images.** MedGemma 2 E4B does, on one 24 GB GPU; see below.
+- **Terminology files.** A LOINC release (free, with registration) and the SNOMED CT India Drug Extension and vaccine sets from NRCeS. Its `build_all_kbs` command builds offline lookup tables from them.
+- **Its container.** Built from its Dockerfile; it serves `POST /document_to_fhir`.
+
+**Its default configuration sends documents to Google's cloud.** The toolkit's own `src/config.yaml` sets both its classifier and its extractor to Gemini models called with an API key. To keep documents on your network, point both at the MedGemma 2 server you run for the assistant (`AI_ARCHITECTURE.md`, "MedGemma 2 as the self-hosted model"), using the toolkit's `LiteLLMClient` as its own commented example shows:
+
+```yaml
+classifier_llm_client:
+  type: "LiteLLMClient"
+  parameters:
+    model: "openai/<the model name your server reports>"
+    api_base: "http://<gpu host>:8000/v1"
+extractor_llm_client:
+  type: "LiteLLMClient"
+  parameters:
+    model: "openai/<the model name your server reports>"
+    api_base: "http://<gpu host>:8000/v1"
+```
+
+Then list `medical_data_toolkit` in `AAROGYA_PATIENT_DATA_PROVIDERS`. If it is ever pointed at a cloud model instead, that vendor receives patient documents and needs a signed data agreement first.
+
+Before real use: measure how accurately it reads typical Indian reports from your laboratories against values checked by hand, and record the result here. Until then, every value a doctor files from an outside report rests on that doctor's check. This integration has been tested against a fake toolkit server, not the real one.
+
+The uploaded file is not stored. Only what was read from it, and the doctor's decisions, are kept, in `document_imports`.
+
 ## Not done
 Container image build and registry (no Docker in the build environment, so the Dockerfile/compose changes are
 untested), Kubernetes/Terraform manifests, TLS and WAF, secret manager integration, managed-Postgres setup, S3 audio

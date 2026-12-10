@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -45,9 +45,21 @@ class Settings(BaseSettings):
     self_hosted_llm_model: str = ""
     self_hosted_llm_api_key: SecretStr = SecretStr("")
     self_hosted_llm_json_mode: bool = False
+    # Let a reasoning model (MedGemma 2, Gemma 4) reason before answering. Slower; only the final
+    # answer is used. Raise AAROGYA_LLM_TIMEOUT_SECONDS when this is on.
+    self_hosted_llm_thinking: bool = False
+    # Extra fields for the server's request, as JSON, e.g. {"top_p": 0.95}. Cannot replace the
+    # model, messages or streaming. Server-specific; check your server's documentation.
+    self_hosted_llm_extra_body: dict[str, Any] = {}
     embedding_provider: str = ""
     llm_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
     ai_analyses_per_minute: int = Field(default=6, ge=1, le=60)
+    # Reading outside reports into proposals (app/modules/documents). "" is off; "development"
+    # returns invented reports; "medical_data_toolkit" calls Google Health's toolkit at the URL.
+    document_extractor: Literal["", "development", "medical_data_toolkit"] = ""
+    document_extractor_url: str = ""
+    # Google Health's MedASR on your own server, for evaluating dictation (app/speech/medasr.py).
+    medasr_url: str = ""
     speech_provider: str = ""
     # Sarvam AI streaming speech-to-text (see app/speech/sarvam.py). Registered only with a key.
     sarvam_api_key: SecretStr = SecretStr("")
@@ -99,8 +111,31 @@ class Settings(BaseSettings):
             problem = address_problem(self.self_hosted_llm_url)
             if problem:
                 raise ValueError(f"AAROGYA_SELF_HOSTED_LLM_URL {problem}")
+            from app.ai.self_hosted import PROTECTED
+
+            clash = PROTECTED & set(self.self_hosted_llm_extra_body)
+            if clash:
+                raise ValueError(
+                    "AAROGYA_SELF_HOSTED_LLM_EXTRA_BODY may not set " + ", ".join(sorted(clash))
+                )
             if not self.self_hosted_llm_model:
                 raise ValueError("AAROGYA_SELF_HOSTED_LLM_MODEL is required with a model address")
+        if self.document_extractor == "medical_data_toolkit":
+            from app.modules.documents.extractor import address_problem
+
+            problem = (
+                address_problem(self.document_extractor_url)
+                if self.document_extractor_url
+                else "is required"
+            )
+            if problem:
+                raise ValueError(f"AAROGYA_DOCUMENT_EXTRACTOR_URL {problem}")
+        if self.medasr_url:
+            from app.ai.self_hosted import address_problem as medasr_problem
+
+            problem = medasr_problem(self.medasr_url)
+            if problem:
+                raise ValueError(f"AAROGYA_MEDASR_URL {problem}")
         if self.audio_store == "s3" and not self.audio_s3_bucket:
             raise ValueError("AAROGYA_AUDIO_S3_BUCKET is required with AAROGYA_AUDIO_STORE=s3")
         if self.audio_s3_kms_key_id and self.audio_s3_server_side_encryption != "aws:kms":
@@ -120,6 +155,10 @@ class Settings(BaseSettings):
                 raise ValueError("AAROGYA_DATABASE_URL still uses the development password")
             if self.field_encryption_key == _DEV_FIELD_KEY:
                 raise ValueError("AAROGYA_FIELD_ENCRYPTION_KEY must be set in production")
+            if self.document_extractor == "development":
+                raise ValueError(
+                    "AAROGYA_DOCUMENT_EXTRACTOR=development invents reports; not in production"
+                )
             approved = {p.strip().lower() for p in self.patient_data_providers}
             for setting, value in self.external_providers().items():
                 if value not in approved:
@@ -142,6 +181,8 @@ class Settings(BaseSettings):
             "embedding_provider": self.embedding_provider,
             "translation_provider": self.translation_provider,
             "tts_provider": self.tts_provider,
+            "document_extractor": self.document_extractor,
+            "medasr": "medasr" if self.medasr_url else "",
         }
         return {k: v.strip().lower() for k, v in chosen.items() if v.strip()}
 

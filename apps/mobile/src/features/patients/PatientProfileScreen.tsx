@@ -3,14 +3,56 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 
-import { getClinicalState, getHolds, getPatient, getTimeline, placeHold, releaseHold } from '@/api/endpoints';
+import { ApiError } from '@/api/client';
+import { getClinicalState, getDocumentImports, getHolds, getPatient, getTimeline, placeHold, releaseHold, uploadDocument } from '@/api/endpoints';
 import { useAuth } from '@/auth/AuthProvider';
 import { AlertBanner, Button, Card, EmptyState, ErrorState, LoadingState, StatusChip, TextField } from '@/design-system/components';
 import { space, type, useTheme } from '@/design-system/tokens';
 import { formatDateTime } from '@/domain/dates';
 import { eventLabel } from '@/domain/events';
 import { LANGUAGE_OPTIONS } from '@/domain/languages';
+import { documentLabel } from '@/domain/imports';
 import { can } from '@/domain/permissions';
+import { pickDocument } from '@/services/pickDocument';
+
+/** Doctors: read an outside report into a proposal, and see reports still waiting for review. */
+function OutsideReports({ patientId }: { patientId: string }) {
+  const t = useTheme();
+  const pending = useQuery({ queryKey: ['document-imports', patientId], queryFn: () => getDocumentImports(patientId), gcTime: 0 });
+  const upload = useMutation({
+    mutationFn: async () => {
+      const picked = await pickDocument();
+      return picked ? uploadDocument(patientId, picked.data, picked.contentType) : null;
+    },
+    onSuccess: (imp) => {
+      if (!imp) return;
+      void pending.refetch();
+      router.push({ pathname: '/imports/[id]', params: { id: imp.id } });
+    },
+    onError: (e) => Alert.alert('Could not read the report', e instanceof Error ? e.message : 'Check your connection and try again.'),
+  });
+  const waiting = (pending.data ?? []).filter((i) => i.status === 'PENDING_REVIEW');
+  return (
+    <Card title="Outside reports">
+      <Text style={[type.small, { color: t.textMuted }]}>
+        A laboratory or radiology report, prescription or vaccination record from elsewhere, as a PDF or photo. Software reads it; you check each entry before it is added. Needs the patient's consent to AI processing.
+      </Text>
+      {waiting.map((i) => (
+        <Button
+          key={i.id}
+          size="sm"
+          variant="secondary"
+          title={`Review: ${[...new Set(i.segments.map((s) => documentLabel(s.document_type)))].join(', ') || 'report'}`}
+          onPress={() => router.push({ pathname: '/imports/[id]', params: { id: i.id } })}
+        />
+      ))}
+      <Button title={upload.isPending ? 'Reading the report…' : 'Import an outside report'} onPress={() => upload.mutate()} loading={upload.isPending} />
+      {upload.error instanceof ApiError && upload.error.status === 409 ? (
+        <Text style={[type.small, { color: t.warning }]}>{upload.error.message}</Text>
+      ) : null}
+    </Card>
+  );
+}
 
 /** Admins only: stops retention jobs deleting anything about this patient while a legal matter is open. */
 function LegalHold({ patientId }: { patientId: string }) {
@@ -97,6 +139,8 @@ export function PatientProfileScreen() {
       {can(me, 'queue:manage') ? (
         <Button title="Walk-in check-in" variant="secondary" onPress={() => router.push({ pathname: '/queue', params: { walkInPatientId: p.id, walkInName: p.full_name } })} />
       ) : null}
+
+      {can(me, 'document:import') ? <OutsideReports patientId={id} /> : null}
 
       {can(me, 'legalhold:manage') ? <LegalHold patientId={id} /> : null}
 

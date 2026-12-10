@@ -147,3 +147,95 @@ def test_it_is_reachable_by_name_only_once_registered() -> None:
         assert get_llm("self_hosted", environment="production").model == "qwen"
     finally:
         unregister("self_hosted")
+
+
+# ---- reasoning models (MedGemma 2, Gemma 4) ----------------------------------------------------
+
+
+async def test_reasoning_is_off_by_default_and_turned_on_with_the_gemma_marker() -> None:
+    sent: list[dict[str, object]] = []
+
+    def handle(r: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(r.content))
+        return ok()
+
+    await provider(httpx.MockTransport(handle)).complete(request())
+    await provider(httpx.MockTransport(handle), thinking=True).complete(request())
+    assert sent[0]["messages"][0] == {"role": "system", "content": "SYSTEM"}  # type: ignore[index]
+    assert sent[1]["messages"][0] == {"role": "system", "content": "<|think|> SYSTEM"}  # type: ignore[index]
+
+
+async def test_only_the_final_answer_is_used_never_the_reasoning() -> None:
+    answer = '{"candidates": []}'
+    inline = f"<|channel>thought\nThe patient {SECRET}; consider angina.\n<channel|>{answer}"
+    separate = httpx.Response(
+        200,
+        json={
+            "choices": [
+                {
+                    "message": {
+                        "content": answer,
+                        "reasoning_content": f"reasoning about {SECRET}",
+                    },
+                    "finish_reason": "stop",
+                }
+            ]
+        },
+    )
+    for response in (ok(inline), separate):
+        out = await provider(httpx.MockTransport(lambda _r, resp=response: resp)).complete(
+            request()
+        )
+        assert out.text == answer
+        assert "angina" not in out.text and "reasoning" not in out.text
+
+
+async def test_a_model_that_only_reasoned_gives_a_plain_error() -> None:
+    cut = "<|channel>thought\nStill thinking about the case and"
+    with pytest.raises(LLMError, match="still reasoning") as err:
+        await provider(httpx.MockTransport(lambda _r: ok(cut, finish="length"))).complete(request())
+    assert SECRET not in str(err.value)
+    only_thoughts = "<|channel>thought\nHmm.\n<channel|>"
+    with pytest.raises(LLMError, match="no final answer"):
+        await provider(httpx.MockTransport(lambda _r: ok(only_thoughts))).complete(request())
+
+
+async def test_server_options_are_sent_but_cannot_replace_the_request() -> None:
+    sent: list[dict[str, object]] = []
+
+    def handle(r: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(r.content))
+        return ok()
+
+    options = {"top_p": 0.95, "chat_template_kwargs": {"x": 1}}
+    await provider(httpx.MockTransport(handle), extra_body=options).complete(request())
+    assert sent[0]["top_p"] == 0.95 and sent[0]["chat_template_kwargs"] == {"x": 1}
+    assert sent[0]["model"] == "qwen"
+    with pytest.raises(ValueError, match="may not set messages, model"):
+        provider(extra_body={"model": "other", "messages": []})
+
+
+def test_settings_refuse_server_options_that_replace_the_request() -> None:
+    with pytest.raises(ValueError, match="EXTRA_BODY may not set stream"):
+        Settings(
+            self_hosted_llm_url="http://127.0.0.1:8000/v1",
+            self_hosted_llm_model="m",
+            self_hosted_llm_extra_body={"stream": True},
+        )
+
+
+def test_the_evaluation_counts_failed_answers_as_missed_not_as_clean() -> None:
+    from app.ai.eval import DEFAULT_FILE, score
+
+    class Broken:
+        name, model, is_development = "broken", "broken-1", False
+
+        async def complete(self, req: LLMRequest) -> object:
+            raise LLMError("the self-hosted model timed out")
+
+    cases = json.loads(DEFAULT_FILE.read_text(encoding="utf-8"))
+    result = score(cases, Broken())  # type: ignore[arg-type]
+    assert result["failed_cases"] == len(cases)
+    assert result["failures_by_type"] == {"LLMError": len(cases)}
+    assert result["recall"] == 0.0 and result["omission_rate"] == 1.0
+    assert result["seconds_per_case"] is not None

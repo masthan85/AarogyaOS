@@ -35,6 +35,7 @@ from app.modules.clinical.history import router as history_router
 from app.modules.clinical.router import router as clinical_router
 from app.modules.consent.router import router as consent_router
 from app.modules.cover.router import router as cover_router
+from app.modules.documents.router import router as documents_router
 from app.modules.identity.router import auth_router, users_router
 from app.modules.interactions.gateway import router as gateway_router
 from app.modules.interactions.router import router as interactions_router
@@ -112,6 +113,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 api_key=settings.self_hosted_llm_api_key.get_secret_value(),
                 timeout_seconds=settings.llm_timeout_seconds,
                 json_mode=settings.self_hosted_llm_json_mode,
+                thinking=settings.self_hosted_llm_thinking,
+                extra_body=settings.self_hosted_llm_extra_body,
             ),
         )
     else:
@@ -177,6 +180,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         clinical_router,
         history_router,
         consent_router,
+        documents_router,
         languages_router,
         interactions_router,
         gateway_router,
