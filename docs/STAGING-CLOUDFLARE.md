@@ -91,7 +91,7 @@ then `docker compose up -d` again. Restarting interrupts any recording in progre
 ## 5. Cloudflare settings for the domain
 
 - **SSL/TLS**: mode Full. Turn on **Always Use HTTPS**.
-- **Security, WAF, Rate limiting rules**: one rule for `api.your-domain.in/api/v1/auth/login`, for example 20 requests per minute per IP, block for 10 minutes. The API has its own limits too.
+- **Security, WAF, Rate limiting rules**: one rule for requests whose hostname is `api.your-domain.in` and path starts with `/api/v1/auth/login`, for example 5 requests per 10 seconds per IP, then block. The free plan allows one rule with a 10-second period and a 10-second block; the API also limits sign-in attempts and locks an account after repeated failures.
 - If the phone app reports "Cannot reach the server" while the browser works, check **Security Events** for blocked app requests, and turn off Bot Fight Mode if it is the cause.
 
 ## 6. Web app on Cloudflare Pages
