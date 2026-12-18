@@ -2,17 +2,20 @@
 
 **AarogyaOS has not been deployed anywhere, and it is not ready for real patients.** This guide documents what the repository supports today (a container image and a development Docker Compose stack), the procedure a release must follow, the configuration production requires, and what still has to be built before a pilot. The day-two runbook (health checks, metrics, jobs, backups, key rotation, scaling limits) is `OPERATIONS.md` and is not repeated here.
 
+For a test server that doctors can use with invented patients (Cloudflare in front, one small server, phone builds through Expo), follow `STAGING-CLOUDFLARE.md` instead; testers get `DOCTOR-TEST-GUIDE.md`.
+
 ## What the repository provides
 
 | Item | State |
 |---|---|
-| `services/api/Dockerfile` | Python 3.12 slim image, non-root user, health check on `/health`, one uvicorn worker, no migration on start. Written but never built in the authoring environment, because no Docker daemon was available |
+| `services/api/Dockerfile` | Python 3.12 slim image, non-root user, health check on `/health`, one uvicorn worker, no migration on start. Built and run in the authoring environment for the staging stack |
 | `infrastructure/docker-compose.yml` | Development stack: PostgreSQL 16 with pgvector, a one-shot migration service, the API, and a Redis container that nothing uses yet. Never started in the authoring environment |
 | `infrastructure/postgres/init-app-role.sh` | Creates the non-superuser `aarogya_app` role and database on first start |
 | `infrastructure/backup/backup.sh`, `restore-drill.sh` | Encrypted, checksummed `pg_dump`; restore into a scratch database and verify. Run by hand against a development database |
 | `.github/workflows/ci.yml` | Tests, lint, types, dependency audit and an Android bundle export. No image build, no deployment |
 | Kubernetes, Terraform, Helm, TLS, WAF, secret-manager integration | Not built |
-| Mobile release (EAS builds, store listings) | Not built; the app has been exported as an Android bundle in CI only |
+| `infrastructure/staging/` | Staging stack for a test server: API, PostgreSQL, Redis, scheduled jobs and a Cloudflare Tunnel (`STAGING-CLOUDFLARE.md`). Started in the authoring environment without the tunnel |
+| Mobile release (EAS builds, store listings) | Test-build profiles in `apps/mobile/eas.json` (`staging`, `staging-store`); no build has been made yet and there are no store listings |
 
 ## Release procedure
 

@@ -1,0 +1,24 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "staging": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.your-domain.in",
+        "EXPO_PUBLIC_TEST_SYSTEM": "1"
+      }
+    },
+    "staging-store": {
+      "extends": "staging",
+      "distribution": "store",
+      "autoIncrement": true,
+      "android": { "buildType": "app-bundle" }
+    }
+  },
+  "submit": {
+    "staging-store": {
+      "android": { "track": "internal" }
+    }
+  }
+}

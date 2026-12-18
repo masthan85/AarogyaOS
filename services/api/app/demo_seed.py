@@ -2,8 +2,10 @@
 
 Creates (once) an organisation "demo-clinic" with one user per role, a facility, a doctor profile
 with working hours, recording and AI switched on, consent wording published, and an invented
-patient. Every account uses the same published demo password, so this is for development only and
-refuses to run in production. Nothing here is real: names, numbers and the patient are made up.
+patient. Every account uses the same password. In development that is the published demo password.
+On a staging server (a test system on the internet, invented patients only) it is the operator's
+own AAROGYA_DEMO_PASSWORD, and the seed refuses to run without one. It never runs in production.
+Nothing here is real: names, numbers and the patient are made up.
 """
 
 import logging
@@ -34,7 +36,7 @@ STAFF = [
 ]
 
 
-def _ensure_platform_admin(settings: Settings) -> None:
+def _ensure_platform_admin(settings: Settings, password: str) -> None:
     engine = create_db_engine(settings.database_url)
     try:
         with create_sessionmaker(engine)() as session:
@@ -48,7 +50,7 @@ def _ensure_platform_admin(settings: Settings) -> None:
                 organisation_id=None,
                 email=PLATFORM_EMAIL,
                 full_name="Demo Platform Administrator",
-                password_hash=hash_password(PASSWORD),
+                password_hash=hash_password(password),
             )
             session.add(user)
             session.flush()
@@ -60,9 +62,9 @@ def _ensure_platform_admin(settings: Settings) -> None:
         engine.dispose()
 
 
-def _login(client: TestClient, email: str, org: str | None) -> dict[str, str]:
+def _login(client: TestClient, email: str, org: str | None, password: str) -> dict[str, str]:
     r = client.post(
-        f"{API}/auth/login", json={"organisation_slug": org, "email": email, "password": PASSWORD}
+        f"{API}/auth/login", json={"organisation_slug": org, "email": email, "password": password}
     )
     if r.status_code != 200:
         raise SystemExit(
@@ -91,9 +93,18 @@ def _run(settings: Settings) -> int:
     if settings.environment == "production":
         print("Refusing to create demo accounts in production.")
         return 1
-    _ensure_platform_admin(settings)
+    password = PASSWORD
+    if settings.environment == "staging":
+        password = settings.demo_password.get_secret_value()
+        if not password:
+            print(
+                "Set AAROGYA_DEMO_PASSWORD (12 or more characters) first: on a staging server the "
+                "demo accounts must not use the published development password."
+            )
+            return 1
+    _ensure_platform_admin(settings, password)
     with TestClient(create_app(settings)) as client:
-        platform = _login(client, PLATFORM_EMAIL, None)
+        platform = _login(client, PLATFORM_EMAIL, None, password)
         exists = any(
             o["slug"] == SLUG
             for o in _ok(client.get(f"{API}/organisations", headers=platform), "List")
@@ -110,12 +121,12 @@ def _run(settings: Settings) -> int:
                         "slug": SLUG,
                         "admin_email": "admin@demo.example.com",
                         "admin_full_name": "Demo Administrator",
-                        "admin_password": PASSWORD,
+                        "admin_password": password,
                     },
                 ),
                 "Create organisation",
             )
-            admin = _login(client, "admin@demo.example.com", SLUG)
+            admin = _login(client, "admin@demo.example.com", SLUG, password)
             facility = _ok(
                 client.post(
                     f"{API}/facilities",
@@ -133,7 +144,7 @@ def _run(settings: Settings) -> int:
                         json={
                             "email": email,
                             "full_name": name,
-                            "password": PASSWORD,
+                            "password": password,
                             "roles": [role],
                         },
                     ),
@@ -175,7 +186,7 @@ def _run(settings: Settings) -> int:
                 client.post(f"{API}/consent-policies/install-templates", headers=admin),
                 "Consent wording",
             )
-            reception = _login(client, "reception@demo.example.com", SLUG)
+            reception = _login(client, "reception@demo.example.com", SLUG, password)
             _ok(
                 client.post(
                     f"{API}/patients",
@@ -191,11 +202,12 @@ def _run(settings: Settings) -> int:
                 "Register patient",
             )
             print("Demo organisation created.")
-    print(f"\nSign in with organisation '{SLUG}' and password '{PASSWORD}':")
+    shown = PASSWORD if password == PASSWORD else "the one in AAROGYA_DEMO_PASSWORD"
+    print(f"\nSign in with organisation '{SLUG}' and password {shown!r}:")
     print("  admin@demo.example.com  doctor@demo.example.com  nurse@demo.example.com")
     print("  reception@demo.example.com  billing@demo.example.com")
     print("  pharmacist@demo.example.com  lab@demo.example.com")
-    print("These are demo accounts with a published password: never use them with real data.")
+    print("These are demo accounts for invented patients: never use them with real data.")
     return 0
 
 

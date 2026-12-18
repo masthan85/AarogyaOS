@@ -8,7 +8,9 @@ Two behaviours are worth knowing before you start. If a variable is absent, its 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `AAROGYA_ENVIRONMENT` | `development` | `development`, `test` or `production`. Production changes validation, disables `/docs`, enables HSTS and refuses development providers |
+| `AAROGYA_ENVIRONMENT` | `development` | `development`, `test`, `staging` or `production`. Production changes validation, disables `/docs`, enables HSTS and refuses development providers. Staging is a test server on the internet for invented patients (see "Staging rules") |
+| `AAROGYA_TEST_DATA_ONLY` | `false` | Staging only, and required there: `true` confirms that only invented patients will be entered |
+| `AAROGYA_DEMO_PASSWORD` | empty | Staging only: the password `python -m app.cli demo-seed` gives the demo accounts (12 or more characters, not the published development password). Empty: the seed refuses to run on staging |
 | `AAROGYA_DATABASE_URL` | `postgresql+psycopg://aarogya_app:aarogya_app@localhost:5432/aarogya` | SQLAlchemy URL. Must connect as a non-superuser role |
 | `AAROGYA_JWT_SECRET` | development constant | Signs access tokens. At least 32 random characters in production |
 | `AAROGYA_JWT_ALGORITHM` | `HS256` | Token signing algorithm |
@@ -83,9 +85,13 @@ Per-organisation switches (recording, AI, suggestions, audio retention, enabled 
 
 With `AAROGYA_ENVIRONMENT=production` the API refuses to start unless: the JWT secret is not the development constant and is at least 32 characters; the field encryption key is not the development constant; the database URL does not use the development password; CORS origins do not include `*`; the Sarvam URLs use TLS. In addition, the development speech, language-model and embedding providers are refused, so a real provider must be chosen deliberately. `/docs` is disabled, HSTS is sent, and `/metrics` is disabled until a token is set.
 
+## Staging rules
+
+`AAROGYA_ENVIRONMENT=staging` is for a test server on the internet, where doctors try the app with invented patients (`docs/STAGING-CLOUDFLARE.md`). It applies production's security rules: the same checks on the JWT secret, field encryption key, database password, CORS and TLS, with `/docs` off, HSTS on, `/metrics` off without a token and the one-instance guard on unless Redis is set. It differs from production in three ways. It will not start without `AAROGYA_TEST_DATA_ONLY=true`. No provider is defaulted, but the development stand-ins may be chosen. Real providers do not need to be in `AAROGYA_PATIENT_DATA_PROVIDERS`, because no patient data may be entered, which is also why a staging server must never hold a real patient's details, voice or reports. `demo-seed` runs on staging only with `AAROGYA_DEMO_PASSWORD`.
+
 ## Docker Compose variables
 
-These are read by `infrastructure/docker-compose.yml`, not by the API directly: `POSTGRES_SUPERUSER_PASSWORD` and `AAROGYA_APP_DB_PASSWORD` (the second becomes the password of the `aarogya_app` role created by `infrastructure/postgres/init-app-role.sh`), plus pass-through of the `AAROGYA_*` values for the secrets and providers listed above. Compose also accepts `SARVAM_API_KEY` as an alias for `AAROGYA_SARVAM_API_KEY`. `infrastructure/dev.env` contains development-only values.
+These are read by `infrastructure/docker-compose.yml` (and the staging file `infrastructure/staging/docker-compose.yml`, which adds `CLOUDFLARE_TUNNEL_TOKEN` and documents its own variables in `staging.env.example`), not by the API directly: `POSTGRES_SUPERUSER_PASSWORD` and `AAROGYA_APP_DB_PASSWORD` (the second becomes the password of the `aarogya_app` role created by `infrastructure/postgres/init-app-role.sh`), plus pass-through of the `AAROGYA_*` values for the secrets and providers listed above. Compose also accepts `SARVAM_API_KEY` as an alias for `AAROGYA_SARVAM_API_KEY`. `infrastructure/dev.env` contains development-only values.
 
 ## Variables read by helper scripts
 
@@ -102,8 +108,10 @@ The scripts in `services/api/scripts` that call Sarvam (`sarvam_hello.py`, `sarv
 | `EXPO_PUBLIC_API_URL` | Base URL of the API. `http://10.0.2.2:8000` reaches the host from an Android emulator |
 | `EXPO_PUBLIC_USE_MICROPHONE` | `1` uses the real microphone in a development or release build. Never run on a device yet |
 | `EXPO_PUBLIC_SIMULATED_AUDIO` | `1` forces the scripted sample conversation in non-development builds |
+| `EXPO_PUBLIC_TEST_SYSTEM` | `1` marks a build for the staging test server: a strip on every screen says to use invented patients only, and the build stops unless `EXPO_PUBLIC_API_URL` is an https:// address that is not a placeholder (`app.config.js`) |
+| `EXPO_WEB_OUTPUT` | `single` exports the web app as a single page, for Cloudflare Pages (`scripts/build-pages.sh`). Unset keeps the static export the browser tests use |
 
-Everything named `EXPO_PUBLIC_*` is compiled into the app and visible to anyone who has it. App identity (bundle and package id `in.aarogyaos.app`, scheme `aarogyaos`) is in `apps/mobile/app.json`.
+Everything named `EXPO_PUBLIC_*` is compiled into the app and visible to anyone who has it. App identity (bundle and package id `in.aarogyaos.app`, scheme `aarogyaos`) is in `apps/mobile/app.json`; build-time checks are in `apps/mobile/app.config.js` and the test-build profiles in `apps/mobile/eas.json`.
 
 ## Secrets handling
 
