@@ -6,12 +6,21 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEV_SECRET = "dev-only-secret-change-me-dev-only-secret"  # noqa: S105
 _DEV_FIELD_KEY = "ZGV2LW9ubHktZmllbGQta2V5LTMyLWJ5dGVzLXh4eHg="  # noqa: S105
+# The demo seed's development password (app/demo_seed.py), refused for staging accounts.
+_PUBLISHED_DEMO_PASSWORD = "Demo-pass-2026!"  # noqa: S105
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="AAROGYA_", env_file=".env", extra="ignore")
 
-    environment: Literal["development", "test", "production"] = "development"
+    # "staging" is a test server on the internet: production's security rules, invented patients
+    # only (AAROGYA_TEST_DATA_ONLY must confirm it), and stand-in providers allowed.
+    environment: Literal["development", "test", "staging", "production"] = "development"
+    # Staging only: the operator's confirmation that no real patient's data will be entered.
+    test_data_only: bool = False
+    # Staging only: the password `demo-seed` gives the demo accounts (12+ characters, not the
+    # published development password). Empty: demo-seed refuses to run.
+    demo_password: SecretStr = SecretStr("")
     database_url: str = "postgresql+psycopg://aarogya_app:aarogya_app@localhost:5432/aarogya"
     jwt_secret: str = _DEV_SECRET
     jwt_algorithm: str = "HS256"
@@ -101,7 +110,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _defaults_and_production_rules(self) -> "Settings":
-        if self.environment != "production":
+        if self.environment in ("development", "test"):
             self.speech_provider = self.speech_provider or "development"
             self.llm_provider = self.llm_provider or "development"
             self.embedding_provider = self.embedding_provider or "development"
@@ -142,19 +151,34 @@ class Settings(BaseSettings):
             raise ValueError(
                 "AAROGYA_AUDIO_S3_KMS_KEY_ID needs AAROGYA_AUDIO_S3_SERVER_SIDE_ENCRYPTION=aws:kms"
             )
-        if self.environment == "production":
+        if self.internet_facing:
+            where = self.environment
             if self.jwt_secret == _DEV_SECRET or len(self.jwt_secret) < 32:
-                raise ValueError("AAROGYA_JWT_SECRET must be set to a strong secret in production")
+                raise ValueError(f"AAROGYA_JWT_SECRET must be set to a strong secret in {where}")
             if not self.sarvam_rest_url.startswith("https://"):
-                raise ValueError("AAROGYA_SARVAM_REST_URL must be https:// in production")
+                raise ValueError(f"AAROGYA_SARVAM_REST_URL must be https:// in {where}")
             if not self.sarvam_url.startswith("wss://"):
-                raise ValueError("AAROGYA_SARVAM_URL must be a wss:// URL in production")
+                raise ValueError(f"AAROGYA_SARVAM_URL must be a wss:// URL in {where}")
             if "*" in self.cors_origins:
-                raise ValueError("AAROGYA_CORS_ORIGINS must list origins explicitly in production")
+                raise ValueError(f"AAROGYA_CORS_ORIGINS must list origins explicitly in {where}")
             if self.database_url.startswith("postgresql+psycopg://aarogya_app:aarogya_app@"):
                 raise ValueError("AAROGYA_DATABASE_URL still uses the development password")
             if self.field_encryption_key == _DEV_FIELD_KEY:
-                raise ValueError("AAROGYA_FIELD_ENCRYPTION_KEY must be set in production")
+                raise ValueError(f"AAROGYA_FIELD_ENCRYPTION_KEY must be set in {where}")
+        if self.environment == "staging":
+            if not self.test_data_only:
+                raise ValueError(
+                    "AAROGYA_TEST_DATA_ONLY=true is required in staging: it confirms that only "
+                    "invented patients will be entered. A staging server has no data-processing "
+                    "agreements behind it and must never hold a real patient's data."
+                )
+            demo = self.demo_password.get_secret_value()
+            if demo and (len(demo) < 12 or demo == _PUBLISHED_DEMO_PASSWORD):
+                raise ValueError(
+                    "AAROGYA_DEMO_PASSWORD must be 12 or more characters and not the published "
+                    "development password"
+                )
+        if self.environment == "production":
             if self.document_extractor == "development":
                 raise ValueError(
                     "AAROGYA_DOCUMENT_EXTRACTOR=development invents reports; not in production"
@@ -169,8 +193,13 @@ class Settings(BaseSettings):
                     )
         if self.single_instance_guard is None:
             # With Redis, live state is shared and several instances may serve recordings.
-            self.single_instance_guard = self.environment == "production" and not self.redis_url
+            self.single_instance_guard = self.internet_facing and not self.redis_url
         return self
+
+    @property
+    def internet_facing(self) -> bool:
+        """Production and staging: strong secrets, TLS, no API docs, HSTS, a /metrics token."""
+        return self.environment in ("staging", "production")
 
     def external_providers(self) -> dict[str, str]:
         """Every setting that names a service patient data would be sent to, with its value."""

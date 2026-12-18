@@ -86,7 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title="AarogyaOS API",
         version="0.1.0",
-        docs_url="/docs" if settings.environment != "production" else None,
+        docs_url=None if settings.internet_facing else "/docs",
         redoc_url=None,
         lifespan=lifespan,
     )
@@ -159,7 +159,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         HardeningMiddleware,
         max_bytes=settings.max_request_bytes,
-        hsts=settings.environment == "production",
+        hsts=settings.internet_facing,
     )
     if settings.cors_origins:
         app.add_middleware(
@@ -221,7 +221,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/metrics", tags=["ops"], include_in_schema=False)
     def metrics(request: Request) -> Response:
         token = settings.metrics_token
-        if not token and settings.environment == "production":
+        if not token and settings.internet_facing:
             return Response(status_code=404)  # disabled until a token is configured
         if token and not hmac.compare_digest(
             request.headers.get("authorization", ""), f"Bearer {token}"

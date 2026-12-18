@@ -1,0 +1,98 @@
+# Staging: a test server on the internet for doctors to try AarogyaOS with INVENTED patients only.
+# One small Linux machine runs everything below; a Cloudflare Tunnel is its only way in, so no port
+# is opened to the internet. Step-by-step guide: docs/STAGING-CLOUDFLARE.md.
+#
+#   cp staging.env.example .env   # then fill it in
+#   docker compose up -d --build
+#
+# Never enter a real patient's data here: there are no data-processing agreements behind it.
+name: aarogya-staging
+
+x-api-env: &api-env
+  AAROGYA_ENVIRONMENT: staging
+  AAROGYA_TEST_DATA_ONLY: ${AAROGYA_TEST_DATA_ONLY:?set to true in .env to confirm invented patients only}
+  AAROGYA_DATABASE_URL: postgresql+psycopg://aarogya_app:${AAROGYA_APP_DB_PASSWORD:?set in .env}@db:5432/aarogya
+  AAROGYA_JWT_SECRET: ${AAROGYA_JWT_SECRET:?set in .env}
+  AAROGYA_FIELD_ENCRYPTION_KEY: ${AAROGYA_FIELD_ENCRYPTION_KEY:?set in .env}
+  AAROGYA_DEMO_PASSWORD: ${AAROGYA_DEMO_PASSWORD:-}
+  AAROGYA_CORS_ORIGINS: ${AAROGYA_CORS_ORIGINS:?set in .env, e.g. ["https://app.example.in"]}
+  AAROGYA_REDIS_URL: redis://redis:6379/0
+  AAROGYA_AUDIO_STORE_PATH: /var/lib/aarogya/audio
+  AAROGYA_METRICS_TOKEN: ${AAROGYA_METRICS_TOKEN:-}
+  # Providers: "development" stand-ins, or the real services with their keys.
+  AAROGYA_SPEECH_PROVIDER: ${AAROGYA_SPEECH_PROVIDER:-development}
+  AAROGYA_SARVAM_API_KEY: ${AAROGYA_SARVAM_API_KEY:-}
+  AAROGYA_SARVAM_MODE: ${AAROGYA_SARVAM_MODE:-transcribe}
+  AAROGYA_LLM_PROVIDER: ${AAROGYA_LLM_PROVIDER:-development}
+  AAROGYA_ANTHROPIC_API_KEY: ${AAROGYA_ANTHROPIC_API_KEY:-}
+  AAROGYA_EMBEDDING_PROVIDER: ${AAROGYA_EMBEDDING_PROVIDER:-development}
+  AAROGYA_DOCUMENT_EXTRACTOR: ${AAROGYA_DOCUMENT_EXTRACTOR:-development}
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in .env}
+      AAROGYA_APP_DB_PASSWORD: ${AAROGYA_APP_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-init-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+
+  migrate:
+    # Runs on every `up`: applies migrations and syncs permissions, then exits.
+    build: ../../services/api
+    command: ["sh", "-c", "python -m alembic upgrade head && python -m app.cli seed"]
+    environment: *api-env
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: ../../services/api
+    environment:
+      <<: *api-env
+      # Only the tunnel can reach the API (no published port), so trust its forwarded client
+      # address; otherwise every user would share one login rate-limit bucket.
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - audio:/var/lib/aarogya/audio
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  jobs:
+    # The scheduled jobs from docs/11-DEPLOYMENT-GUIDE.md, run by a small loop.
+    build: ../../services/api
+    command: ["sh", "/jobs.sh"]
+    healthcheck: { disable: true }  # the image's check is for the API, which this does not run
+    environment: *api-env
+    volumes:
+      - ./jobs.sh:/jobs.sh:ro
+      - audio:/var/lib/aarogya/audio
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  tunnel:
+    # Connects out to Cloudflare; Cloudflare sends https://api.<your domain> here. No inbound port.
+    image: cloudflare/cloudflared:2026.11.2
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set in .env (Cloudflare Zero Trust, Networks, Tunnels)}
+    depends_on:
+      api: { condition: service_started }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  audio:

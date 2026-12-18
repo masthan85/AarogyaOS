@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
 import { MfaRequiredScreen } from '@/features/auth/MfaRequiredScreen';
+import { TestSystemBanner } from '@/features/system/TestSystemBanner';
 import { Button, ErrorState, LoadingState } from '@/design-system/components';
 import { useTheme } from '@/design-system/tokens';
 
@@ -64,7 +65,10 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Gate />
+        <View style={{ flex: 1 }}>
+          <Gate />
+        </View>
+        <TestSystemBanner />
       </AuthProvider>
     </QueryClientProvider>
   );
